@@ -6,17 +6,74 @@ DataLens is a Flask web application that audits CSV datasets for quality issues
 and explains how to address them. Uploaded data is processed in memory and is
 never permanently stored.
 
-> **Status:** Milestones M0 (project foundation), M1 (ingestion and
-> profiling), M2 (core data quality checks), M3 (transparent scoring,
-> rule-based recommendations, and audit orchestration), M4 (Flask API
-> integration), M5 (responsive frontend dashboard and downloadable audit
-> reports), and M6 (Render deployment preparation) are complete. See
-> [Deploying to Render](#deploying-to-render) for the deployment steps and
-> post-deploy verification checklist.
+**Live deployment:** <https://datalens-4782.onrender.com> (Render Free web
+service, Singapore region).
 
-## What works now
+> **Project status:** Milestones M0 through M7 (foundation, ingestion and
+> profiling, quality checks, scoring and recommendations, API, responsive
+> frontend and reports, Render deployment, and final verification/documentation)
+> are complete. The public deployment and its audit API were verified against
+> `samples/sample_messy.csv`.
 
-The Flask-independent `datalens.core` package can:
+> **Free hosting note:** The live site runs on Render's Free plan. It spins down
+> after 15 minutes without inbound traffic, so the first request after idle can
+> take about **one minute** to wake up. Subsequent requests are fast; the audit
+> works again as soon as the page loads.
+
+## Problem statement
+
+CSV files often look clean in a spreadsheet while hiding missing cells, exact
+duplicate rows, type or date-format inconsistencies, and numeric outliers.
+Checking these by hand is slow and inconsistent, and many scoring tools either
+hide their methodology or require uploading sensitive data to an opaque
+service.
+
+DataLens solves this by validating and auditing one CSV in memory, reporting
+the exact rows/columns behind each finding (with skipped checks explained),
+computing a transparent weighted score (`score-v1`), and turning real findings
+into prioritized recommendations. It also generates a self-contained HTML
+audit report and JSON export in the browser, without storing the uploaded
+dataset.
+
+## Live deployment
+
+- **Application:** <https://datalens-4782.onrender.com>
+- **Health check:** <https://datalens-4782.onrender.com/healthz>
+- **Platform:** Render Free Python web service from `render.yaml` (Gunicorn,
+  Python 3.14.7, one worker with two threads, 0.1 CPU / 512 MB RAM).
+- **Cold start:** Free instances spin down after 15 minutes idle; allow up to
+  about one minute for the first request to wake the service.
+
+Live verification results (checked against the public URL):
+
+| Check | Result |
+|---|---|
+| `GET /` | `200 OK`, HTML dashboard page |
+| `GET /healthz` | `200 OK`, `{"status":"ok"}`, `Cache-Control: no-store` |
+| `POST /api/audit` with `samples/sample_messy.csv` | `200 OK`, JSON result, `Cache-Control: no-store` |
+| Overall score / band | `93.17` / Good |
+| Missing values | 2 of 65 cells (`age` 1, `salary` 1) |
+| Duplicates | 1 duplicate group, 1 extra duplicate row |
+| Consistency | 2 inconsistent cells of 63 evaluated (1 type, 1 date format) |
+| Potential outliers | 1 in `salary` (23 eligible values, 2 eligible columns, 3 skipped) |
+| Recommendations | 6 |
+| Browser flow | Sample upload, dashboard score `93.17`, 3 Chart.js charts, no console/page errors, no browser storage |
+
+## Screenshots
+
+Screenshots captured from the live Render deployment
+(<https://datalens-4782.onrender.com>) with the bundled
+`samples/sample_messy.csv` dataset:
+
+![DataLens upload page on the live deployment](docs/screenshots/live-home.png)
+
+![DataLens audit dashboard showing the 93.17 score on the live deployment](docs/screenshots/live-dashboard.png)
+
+![DataLens visual overview charts on the live deployment](docs/screenshots/live-charts.png)
+
+## Features
+
+**Core analysis (`datalens.core`, Flask-independent):**
 
 - Validate CSV bytes and load them into a raw-string DataFrame in memory.
 - Detect duplicate and empty headers before any normalization.
@@ -34,13 +91,15 @@ The Flask-independent `datalens.core` package can:
 - Run one end-to-end core audit that returns structured, strictly
   JSON-serializable results with capped examples.
 
-The Flask application exposes that pipeline through:
+**HTTP API:**
 
-- `POST /api/audit` - upload one CSV as `multipart/form-data` and receive the
+- `POST /api/audit` — upload one CSV as `multipart/form-data` and receive the
   complete audit result as JSON.
-- `GET /healthz` - return a minimal `{"status": "ok"}` health response.
+- `GET /healthz` — return a minimal `{"status": "ok"}` health response.
+- Consistent error envelope, strict JSON, `Cache-Control: no-store`, and
+  no-store handling of uploads.
 
-The single-page frontend calls that API to:
+**Web dashboard and reports:**
 
 - Accept one CSV by file picker or drag-and-drop, with client-side preflight
   checks and clear loading, success, error, and reset states.
@@ -54,11 +113,77 @@ The single-page frontend calls that API to:
   API-generated recommendations.
 - Generate a self-contained, print-friendly HTML audit report in the browser,
   plus an optional JSON export of the API result.
+- Responsive layout for desktop and mobile, local-only assets, and safe DOM/
+  report rendering.
+
+**Deployment:**
+
+- Production Gunicorn command bound to Render's `$PORT`, health check on
+  `/healthz`, debug disabled, Python 3.14.7 pinned, and a Render Blueprint for
+  a Free web service.
 
 Every quality check is read-only: the loaded DataFrame is never sorted,
 deduplicated, edited, or converted. Uploaded files are processed in memory and
 are never permanently stored. Frontend code only presents API results; it does
 not recompute scores or quality checks.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Language | Python 3.14.7 (application and analysis), Node.js 24 (frontend tests only) |
+| Backend | Flask 3.1.3, pandas 3.1.2, NumPy 2.6.0, Gunicorn 27.0.1 |
+| Frontend | Semantic HTML5, custom responsive CSS, vanilla ES modules, Chart.js v4.6.4 (vendored, MIT) |
+| Reports | Browser-generated self-contained HTML with inline print CSS; JSON export |
+| Testing / CI | pytest 9.2.0, Node.js built-in test runner, GitHub Actions (Python + Gunicorn smoke + Node.js) |
+| Hosting | Render Free Python web service via `render.yaml` (ephemeral, no database) |
+| Storage | None — uploads and results exist only in memory/page state |
+
+## Architecture
+
+```text
+Browser (HTML/CSS/ES modules + vendored Chart.js)
+   │  multipart/form-data (one CSV, client preflight)
+   ▼
+POST /api/audit  ──►  datalens/api.py (thin HTTP boundary, error envelope, strict JSON)
+                          │
+                          ▼
+                     datalens/core/
+                     loader.py  →  missing.py / profiler.py
+                                →  duplicates.py / consistency.py / outliers.py
+                                →  scoring.py (score-v1)  →  recommendations.py
+                                →  audit.py (single orchestration)
+                          │
+                          ▼
+                     AuditResult JSON (strict, no NaN/Infinity, Cache-Control: no-store)
+   │
+   ▼
+render.mjs / charts.mjs / report.mjs (presentation only; no scoring in JS)
+   ├─ Dashboard: overview, charts, findings, recommendations
+   ├─ HTML report: escaped, self-contained, print-friendly
+   └─ JSON export: exact API response
+```
+
+- **`datalens/core/`** has no Flask dependency and contains all validation,
+  quality checks, scoring, and recommendation logic.
+- **`datalens/api.py`** only handles HTTP concerns: upload field checking,
+  configured limits, calling `load_csv`/`audit_dataset`, and JSON/error
+  formatting.
+- **`datalens/static/js/`** is split into controller (`app.mjs`), API client
+  (`api.mjs`), validation (`validation.mjs`), display formatting
+  (`format.mjs`), safe DOM rendering (`render.mjs`), chart models/lifecycle
+  (`charts.mjs`), and report/export generation (`report.mjs`).
+- **`config.py`** holds the approved limits and `DEBUG = False`; `app.py`
+  exposes `app:app` for Gunicorn.
+- **`render.yaml`** defines the Render Free web service, build/start commands,
+  health check path, and Python version.
+
+Scoring in brief: `score-v1` weights **Completeness 30%**, **Uniqueness 20%**,
+**Consistency 35%**, and **Outlier health 15%**; categories with no eligible
+denominator are excluded and remaining weights renormalize. Bands are Good
+(`>= 85`), Needs review (`>= 70`), Poor (`>= 50`), and Critical (`< 50`). Full
+formulas are in
+[Scoring, recommendations, and audit (M3)](#scoring-recommendations-and-audit-m3).
 
 ## Approved MVP limits
 
@@ -666,20 +791,28 @@ requests are used. Chart.js v4.6.4 is vendored at
 | `datalens/static/css/styles.css` | Responsive design system, upload/dashboard states, and layout |
 | `datalens/static/vendor/` | Vendored Chart.js v4.6.4 UMD build and MIT license |
 
-## Run locally
+## Setup and run locally
 
-From the project root in PowerShell:
+Prerequisites: Git and Python 3.14.7. Node.js 24 is optional and only needed
+for the frontend regression tests; there is no Node build step, database, or
+secret configuration.
 
 ```powershell
+git clone https://github.com/Sushma-2507/datalens.git
+cd datalens
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m flask --app app run --debug
 ```
 
-Open <http://127.0.0.1:5000>. The upload panel and dashboard work without any
-Node.js install; Node.js 24 is only needed to run the frontend regression tests.
+Open <http://127.0.0.1:5000>. Debug mode is disabled by default and in
+production; the `--debug` flag opts in only for local development. On macOS or
+Linux, use `.venv/bin/python` instead, and to approximate production locally
+(Gunicorn does not support Windows) run:
 
-On macOS or Linux, use `.venv/bin/python` instead.
+```bash
+.venv/bin/python -m gunicorn app:app --bind 127.0.0.1:8000 --workers 1 --threads 2
+```
 
 Manual checks that are still worth repeating in a real desktop browser: drag a
 file directly from the OS file manager, analyze clean/messy/invalid/text-only
@@ -736,7 +869,41 @@ outlier datasets.
 
 GitHub Actions runs the Python suite (Python 3.14.7, pinned dependencies)
 followed by a Linux Gunicorn smoke test of the production start command, and
-the Node.js frontend tests (Node.js 24), on every push and pull request.
+the Node.js frontend tests (Node.js 24), on every push and pull request. The CI
+status badge at the top of this README reflects the latest `main` run.
+
+## Limitations
+
+- **CSV only, in memory, size-limited:** one comma-separated file per audit,
+  up to 5 MB, 50,000 data rows, and 50 columns. Encodings are limited to UTF-8
+  (with/without BOM) and strict Windows-1252; UTF-16 and other formats are not
+  supported. There is no database, persistence, authentication, user accounts,
+  or audit history.
+- **Heuristic checks, not semantic validation:** missing detection relies on a
+  configured token list; type inference is conservative and mixed/uncertain
+  columns are flagged rather than guessed; consistency checks only flag type
+  disagreements and date-format family mismatches against confident columns;
+  duplicates are exact full-row matches only; outliers are IQR screening
+  candidates (potential anomalies, not confirmed errors) that require at least
+  10 numeric values and skip non-numeric/identifier columns with explanations.
+- **Score scope:** `score-v1` summarizes only the implemented quality
+  dimensions (Completeness 30%, Uniqueness 20%, Consistency 35%, Outlier health
+  15%). It is not a certification of fitness for a particular use and does not
+  check business rules, referential integrity, PII, or domain constraints.
+  Example lists are capped and labelled; review full data when needed.
+- **Data sensitivity:** no dataset contents are stored by the app or written
+  to browser storage, and the HTML report is self-contained with no scripts or
+  network resources, but downloaded reports/JSON exports may contain uploaded
+  dataset values. Treat them as sensitive. The public demo has no login or
+  per-user isolation; do not upload confidential or personal datasets.
+- **Deployment constraints:** Render's Free instance has 0.1 CPU and 512 MB RAM,
+  spins down after 15 minutes idle (about a one-minute cold start), has
+  ephemeral storage (compatible with DataLens's in-memory design), and is not
+  intended for heavy or concurrent workloads. Near-limit 50,000 × 50 datasets
+  can take minutes on 0.1 CPU.
+- **Browser scope:** requires a modern browser with ES modules, `fetch`,
+  `FormData`, and `Blob` downloads. Detailed M2/M3 limitations are documented in
+  the corresponding core sections above.
 
 ## Project layout
 
@@ -745,6 +912,7 @@ app.py                         # WSGI entry point (app:app) for Flask and Gunico
 config.py                      # Approved limits, debug-off default, shared settings
 render.yaml                    # Render Blueprint (free Python web service)
 .python-version                # Pinned Python version for Render (3.14.7)
+docs/screenshots/              # Screenshots captured from the live deployment
 samples/
   sample_messy.csv             # Fictional demo dataset for evaluators
 datalens/
@@ -789,13 +957,23 @@ exhibits several deliberate issues:
 | Potential outliers | 1 (`salary`, row 11) |
 | Recommendations | 6 |
 
-The file is sample data only and contains no real personal information.
+The file is sample data only and contains no real personal information. The
+live deployment at <https://datalens-4782.onrender.com> returns the same result
+for this file (verified through the public `/api/audit` endpoint and in the
+browser dashboard). Upload it on the live site to reproduce the screenshots
+above, or test it through the API:
+
+```powershell
+curl.exe -X POST https://datalens-4782.onrender.com/api/audit -F "file=@samples/sample_messy.csv"
+```
 
 ## Deploying to Render
 
-DataLens is prepared for a Render **Free** Python web service. No database,
-persistent disk, build step for frontend assets, or secret environment
-variables are required.
+DataLens is deployed as a Render **Free** Python web service at
+<https://datalens-4782.onrender.com> using the Blueprint in this repository.
+The same files allow anyone to recreate the deployment. No database, persistent
+disk, build step for frontend assets, or secret environment variables are
+required.
 
 ### Deployment files
 
@@ -875,7 +1053,9 @@ so the ephemeral filesystem does not affect it.
   deployable. (Gunicorn is not supported on Windows, so this smoke test runs in
   CI/Linux.)
 
-### Deploy with the Render Blueprint (free plan)
+### Deploy from scratch with the Render Blueprint (free plan)
+
+The steps below recreate the live deployment in your own Render account:
 
 1. Push this repository to GitHub with the changes on `main` and confirm the
    latest [GitHub Actions run](https://github.com/Sushma-2507/datalens/actions)
@@ -913,28 +1093,42 @@ If creating a standalone Web Service instead of using the Blueprint:
 - Environment variable: `PYTHON_VERSION=3.14.7`
 - Instance type: **Free**
 
-### Verify the public deployment
+### Verifying the live deployment
 
-Do not treat the deployment as successful until the public URL has been tested:
+The live deployment at <https://datalens-4782.onrender.com> was verified on
+31 December 2026:
+
+- `GET /` returned `200 OK` HTML with the DataLens dashboard shell.
+- `GET /healthz` returned `200 OK`, `{"status":"ok"}`, `Cache-Control: no-store`.
+- `POST /api/audit` with `samples/sample_messy.csv` returned `200 OK`,
+  `Cache-Control: no-store`, score **93.17 (Good)**, 2 missing cells, 1 extra
+  duplicate row, 2 inconsistent cells, 1 potential outlier, and 6
+  recommendations.
+- A headless browser loaded the live site, uploaded the sample, rendered all
+  three charts, showed score `93.17`, and reported no console/page errors or
+  browser-storage writes.
+
+To re-verify at any time (allow up to about one minute on the first request if
+the Free instance has spun down):
 
 ```powershell
-$base = "https://<service-name>.onrender.com"
+$base = "https://datalens-4782.onrender.com"
 
 # 1. Health check (expect HTTP 200 and {"status":"ok"})
-curl.exe -i "$base/healthz"
+curl.exe --max-time 120 -i "$base/healthz"
 
 # 2. Frontend page (expect HTTP 200 HTML)
-curl.exe -I "$base/"
+curl.exe --max-time 120 -I "$base/"
 
 # 3. Real audit through the public API using the bundled sample
-curl.exe -X POST "$base/api/audit" -F "file=@samples/sample_messy.csv"
+curl.exe --max-time 120 -X POST "$base/api/audit" -F "file=@samples/sample_messy.csv"
 ```
 
-The API response for `samples/sample_messy.csv` should report overall score
-`93.17` (Good), 2 missing cells, 1 extra duplicate row, 2 inconsistent cells,
-and 1 potential outlier. Also open `$base` in a browser and upload
-`samples/sample_messy.csv` to confirm charts, findings, recommendations, and
-the HTML/JSON downloads work from the deployed instance.
+The API response should report overall score `93.17` (Good), 2 missing cells,
+1 extra duplicate row, 2 inconsistent cells, and 1 potential outlier. Open the
+site in a browser and upload `samples/sample_messy.csv` to confirm charts,
+findings, recommendations, and the HTML/JSON downloads work from the deployed
+instance.
 
 ### Secret and repository hygiene
 
