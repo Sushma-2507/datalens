@@ -6,8 +6,9 @@ DataLens is a Flask web application that audits CSV datasets for quality issues
 and explains how to address them. Uploaded data is processed in memory and is
 never permanently stored.
 
-> **Status:** Milestones M0 (project foundation) and M1 (ingestion and
-> profiling) are complete. The upload API and dashboard are not implemented yet.
+> **Status:** Milestones M0 (project foundation), M1 (ingestion and
+> profiling), and M2 (core data quality checks) are complete. The upload API
+> and dashboard are not implemented yet.
 
 ## What works now
 
@@ -18,9 +19,15 @@ The Flask-independent `datalens.core` package can:
 - Summarize rows, columns, column names, and conservatively inferred types.
 - Produce a limited preview that preserves original cell text.
 - Detect missing values with per-column and overall statistics.
-- Return structured, JSON-serializable profile results.
+- Detect exact full-row duplicates without changing the data.
+- Flag cells that disagree with a confidently inferred column type or date
+  format family, while separating uncertain columns for review.
+- Screen numeric columns for potential outliers with the IQR rule and list
+  every skipped column with its reason.
+- Return structured, JSON-serializable results with capped examples.
 
-The web page is still the M0 placeholder.
+Every quality check is read-only: the loaded DataFrame is never sorted,
+deduplicated, edited, or converted. The web page is still the M0 placeholder.
 
 ## Approved MVP limits
 
@@ -124,8 +131,143 @@ stored values. Each non-missing value is classified as `boolean`, `integer`,
   calendar-valid shapes: `YYYY-MM-DD`, `YYYY/MM/DD`, and day-first or
   month-first forms using `/`, `-`, or `.` separators with a four-digit year
   (for example `31/12/2024`). Date values with different formats are still
-  typed as `date`; format comparison is planned for M2.
+  typed as `date`; M2 consistency analysis compares their format families.
 - Thousands separators (`1,234`) are not parsed as numbers.
+
+## Core quality checks (M2)
+
+All three checks return frozen dataclass results with a `to_dict()` method that
+contains only JSON-safe values. Counts and denominators always cover the whole
+dataset; example lists are capped separately. Row numbers in examples and
+references are **1-based data rows after the header** (row 1 is the first data
+row).
+
+### Duplicate detection
+
+`analyze_duplicates(frame, max_groups=100, max_row_references=5)` compares
+complete rows using their exact raw cell text. It never drops or alters rows.
+
+- A duplicate group is two or more rows in which every column matches exactly.
+  Header text is not part of the comparison, and missing-value tokens are not
+  normalized: for example `NA` and an empty cell are different values.
+- Two counts are reported separately:
+  - `rows_in_duplicate_groups` — every row that belongs to a group (a group of
+    three identical rows contributes three).
+  - `extra_duplicate_rows` — the occurrences after the first in each group (a
+    group of three contributes two). These are the rows that would be removed
+    if exact duplicates were later deduplicated.
+- Both counts have a percentage of `total_rows`:
+  `extra_duplicate_percentage` and `rows_in_duplicate_groups_percentage`.
+- Each group lists `occurrence_count`, `extra_count`, limited `row_numbers`
+  (all participating rows), and limited `extra_row_numbers` (the extra rows),
+  plus truncation flags. At most `max_groups` groups and `max_row_references`
+  row numbers per list are returned; totals still count everything.
+- `groups_truncated` shows whether the returned group examples are incomplete.
+  Zero-row input sets `applicable: false` and returns `0.0` percentages.
+
+### Consistency analysis
+
+`analyze_consistency(frame, ...)` reuses M1 missing-value rules and M1 type
+inference. It is a review aid, not proof of data-entry errors.
+
+- A column is evaluated only when type inference confidently finds a dominant
+  type (at least 80% of non-missing values by default). A cell is counted as a
+  **type inconsistency** when its observed type does not match that dominant
+  type. Each inconsistent cell is counted at most once.
+- A whole number is accepted inside a decimal-dominant column (`10` alongside
+  `10.50`) and is not flagged. A decimal inside an integer-dominant column is
+  flagged as a type inconsistency.
+- Zero-padded values (`00123`) are classified as text, so they never turn an
+  identifier column into a numeric type. If such a value appears inside a
+  numeric-dominant column, it is treated as identifier-like ambiguity and is
+  not counted as an inconsistency.
+- Columns with no confident dominant type are reported in `uncertain_columns`
+  with their type counts, confidence, and reason instead of producing
+  inconsistency counts. All-missing columns are listed in `empty_columns`.
+- For date columns, dates are also grouped into format families such as
+  `iso_dash`, `iso_slash`, `slash_dmy`, `slash_mdy`, `dash_dmy`, and `dot_dmy`.
+  A date that parses both ways (for example `01/02/2024`) is classified as
+  ambiguous (`slash_ambiguous` and similar) and is **never** flagged for format.
+- Format comparison runs only when one unambiguous family covers at least 80%
+  of the unambiguous date values (`date_format_dominance_threshold`). If the
+  unambiguous values are split or tied, `dominant_date_format` is `null`,
+  `format_uncertain` is `true`, and no format mismatches are counted. A
+  non-ambiguous date in a different family is counted as a
+  `date_format_mismatch`; a non-date value in a date column is a
+  `type_mismatch`. `format_confidence` is measured over unambiguous dates only.
+- For each evaluated column the result includes `evaluated_value_count` (all
+  non-missing values), `inconsistent_cell_count`, `inconsistent_percentage`,
+  the type and format subtotals, date format counts, and capped examples.
+  Dataset totals use `evaluated_cell_count` as the denominator for
+  `inconsistent_percentage`; uncertain and empty columns are excluded from that
+  denominator. Zero-row or all-uncertain input sets `applicable: false` and
+  returns `0.0` percentages.
+- Examples include a row number, a display value truncated at 80 characters
+  with `value_truncated`, a `reason`, and either `observed_type` or
+  `date_format_family`. Limits and thresholds are configurable; invalid values
+  raise `ValueError`.
+
+### IQR outlier screening
+
+`analyze_outliers(frame, ...)` flags values that are unusually far from the
+middle of a numeric column. Outliers are **potential anomalies for review**,
+not confirmed errors: extreme values can be legitimate.
+
+- A column is eligible only when its name does not look identifier-like, M1
+  type inference confidently infers `integer` or `decimal` (at least 80% of
+  non-missing values by default), it has at least **10 valid numeric values**,
+  and its IQR is greater than zero.
+- Identifier-like names (`id`, `customer_id`, `phone_number`, `postal_code`,
+  `product_code`, etc.) are skipped with reason `identifier_column`.
+  Zero-padded identifier text columns are skipped with `identifier_like`.
+- M1 missing tokens are removed first. Within a numeric column, non-finite
+  numbers (`NaN` when not treated as missing, `inf`, `-inf`, or overflow such as
+  `1e999`) are excluded as `non_finite_excluded_count`; values that are not
+  finite numeric measurements (for example `oops` or zero-padded `001`) are
+  excluded as `non_numeric_excluded_count`. They never enter quartile maths.
+- Quartiles use NumPy's linear interpolation method. With `IQR = Q3 - Q1`, the
+  fences are `Q1 - 1.5 * IQR` and `Q3 + 1.5 * IQR`. Values strictly below the
+  lower fence or strictly above the upper fence are outliers; values exactly
+  on a fence are not.
+- Each evaluated column reports `valid_numeric_count`, lower/upper/total
+  outlier counts, `outlier_percentage` (denominator:
+  `valid_numeric_count`), `q1`, `q3`, `iqr`, both fences, exclusion counts, and
+  capped examples with row number, numeric value, and original `raw_value`.
+- Dataset totals include `evaluated_numeric_cell_count` (the denominator for
+  overall `outlier_percentage`), `outlier_cell_count`, lower/upper totals, and
+  exclusion totals. If no column is eligible, `applicable` is `false`, the
+  percentage is `0.0`, and every column appears in `skipped_columns` with a
+  machine-readable `reason`, explanatory `detail`, inferred type, and counts:
+  `identifier_column`, `identifier_like`, `empty_column`, `uncertain_type`,
+  `not_numeric`, `insufficient_numeric_values`, `zero_iqr`, or
+  `non_finite_statistics` (quartiles/fences beyond the finite float range).
+
+### M2 limitations
+
+- Duplicates are exact full-row matches only. Near-duplicates, key-based
+  duplicates, case differences, and whitespace differences are not detected,
+  and duplicate checking does not use missing-token equivalence.
+- Consistency checks only compare values with the dominant type inferred from
+  the same column. They do not check cross-column business rules, units, or
+  whether a value is semantically plausible.
+- Identifier recognition is a simple name/text heuristic, not a guarantee.
+  Unusual identifier names may be screened as numeric, while non-identifier
+  measurements with names such as `product_code` are skipped; every skip
+  reason is reported so a reviewer can override it.
+- Date parsing covers only the complete formats listed above (no times,
+  time zones, or two-digit years). Ambiguous day/month orders are never
+  treated as format errors.
+- IQR screening needs at least 10 finite numeric values and a non-zero IQR, so
+  small columns and constant/near-constant columns are skipped rather than
+  guessed at. IQR is sensitive to ties and can miss anomalies in tiny samples.
+- Percentages are rounded to two decimals and confidences to three decimals.
+  Displayed examples are capped; use the counts and denominators alongside
+  `score-v1` rather than recomputing from examples. Examples for each check
+  default to at most 100 duplicate groups, 5 row references per group, and 5
+  examples per column for consistency and outliers.
+- The M2 results are ready for the future `score-v1` calculation: duplicate
+  denominators use `total_rows`, consistency uses `evaluated_cell_count`, and
+  outliers use `evaluated_numeric_cell_count`.
 
 ## Run locally
 
@@ -150,7 +292,11 @@ On macOS or Linux, use `.venv/bin/python` instead.
 The suite covers valid and quoted CSV input, raw identifier preservation,
 encodings, malformed records, empty datasets, duplicate/empty headers, size/row/
 column limits, missing tokens and their limitations, conservative type
-inference, JSON serialization, and Flask independence of `datalens.core`.
+inference, exact duplicate groups and counts, zero-padded identifiers and mixed
+or ambiguous date formats in consistency analysis, uncertain and empty columns,
+IQR statistics, fences, exclusions and skip reasons, outlier numerical limits,
+no-mutation checks, strict JSON serialization, and Flask independence of
+`datalens.core`.
 
 GitHub Actions runs the same suite on every push and pull request using Python
 3.14.7 and the pinned dependencies.
@@ -163,9 +309,13 @@ config.py                      # Approved limits and shared settings
 datalens/
   __init__.py                  # Flask application factory
   core/                        # Flask-independent analysis logic
+    consistency.py             # Type and date-format consistency analysis
+    duplicates.py              # Exact full-row duplicate detection
     errors.py                  # Structured validation errors
+    identifiers.py             # Shared identifier-name/value heuristics
     loader.py                  # In-memory CSV validation and loading
     missing.py                 # Missing tokens and per-column statistics
+    outliers.py                # IQR outlier screening and skip reporting
     profiler.py                # Summary, preview, conservative type inference
   templates/index.html         # M0 placeholder page
   static/css/styles.css
