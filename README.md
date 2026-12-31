@@ -7,8 +7,9 @@ and explains how to address them. Uploaded data is processed in memory and is
 never permanently stored.
 
 > **Status:** Milestones M0 (project foundation), M1 (ingestion and
-> profiling), and M2 (core data quality checks) are complete. The upload API
-> and dashboard are not implemented yet.
+> profiling), M2 (core data quality checks), and M3 (transparent scoring,
+> rule-based recommendations, and audit orchestration) are complete. Flask API
+> routes and the dashboard are not implemented yet.
 
 ## What works now
 
@@ -24,7 +25,11 @@ The Flask-independent `datalens.core` package can:
   format family, while separating uncertain columns for review.
 - Screen numeric columns for potential outliers with the IQR rule and list
   every skipped column with its reason.
-- Return structured, JSON-serializable results with capped examples.
+- Calculate the transparent `score-v1` score with renormalized weights when a
+  category has no eligible denominator.
+- Generate actionable, deduplicated recommendations from actual findings.
+- Run one end-to-end core audit that returns structured, strictly
+  JSON-serializable results with capped examples.
 
 Every quality check is read-only: the loaded DataFrame is never sorted,
 deduplicated, edited, or converted. The web page is still the M0 placeholder.
@@ -36,7 +41,7 @@ deduplicated, edited, or converted. The web page is still the M0 placeholder.
 | Maximum file size | 5 MB (`5 × 1024 × 1024` bytes) |
 | Maximum data rows | 50,000 |
 | Maximum columns | 50 |
-| Score formula (planned) | `score-v1` |
+| Score formula | `score-v1` |
 
 Flask's request limit allows 64 KB above the file limit for multipart form
 overhead. The loader itself enforces the exact 5 MB file limit.
@@ -269,6 +274,150 @@ not confirmed errors: extreme values can be legitimate.
   denominators use `total_rows`, consistency uses `evaluated_cell_count`, and
   outliers use `evaluated_numeric_cell_count`.
 
+## Scoring, recommendations, and audit (M3)
+
+`score-v1` is a **project-specific decision aid**, not an industry standard and
+not proof that a dataset is usable for any particular purpose. It summarizes
+observable signals from the M1 and M2 checks; domain review is still required.
+
+### `score-v1` methodology
+
+All category scores are on a 0-100 scale.
+
+| Category | Original weight | Formula | Denominator | Excluded when |
+|---|---:|---|---|---|
+| Completeness | 30% | `100 × (1 − missing cells / total cells)` | `total_cells` | No cells (`no_cells`) |
+| Uniqueness | 20% | `100 × (1 − extra duplicate rows / total rows)` | `total_rows` | No rows (`no_rows`) |
+| Consistency | 35% | `100 × (1 − inconsistent cells / evaluated non-missing cells)` | `evaluated_cell_count` | No evaluated cells (`no_evaluated_cells`) |
+| Outlier health | 15% | `100 × (1 − min(1, outlier rate / 0.20))` | `evaluated_numeric_cell_count` | No eligible numeric columns (`no_eligible_numeric_columns`) |
+
+- The outlier rate is `outlier_cell_count / evaluated_numeric_cell_count`.
+  Outlier health reaches `0` at a 20% outlier rate and stays at `0` above it;
+  the `min(1, ...)` prevents negative scores.
+- A category with a zero denominator is **excluded**. Excluded categories keep
+  their original weight in the report but receive effective weight `0`, score
+  `null`, contribution `0`, and `0` points lost. Their reasons and details are
+  returned in `excluded_categories`.
+- The original weights of the remaining categories are renormalized
+  proportionally: `effective_weight = original_weight / sum(included original
+  weights)`. Effective weights sum to `1` for the included categories.
+- If every category is excluded (possible only with manually constructed empty
+  summaries), the fallback is overall score `0.0`, band `Critical`, and
+  effective weight total `0.0`. Loaded non-empty CSV files always have
+  completeness and uniqueness denominators.
+- Category scores are computed from unrounded counts. Weighted contributions
+  (`raw_score × effective_weight`, in points out of 100) and the overall score
+  are computed before display rounding so intermediate values are not
+  prematurely rounded.
+- Displayed category scores, weighted contributions, and points lost are
+  rounded to **2 decimals**. Original and effective weights are returned as
+  fractions at full precision. The overall score is rounded once to 2 decimals.
+- `points_lost` is the **weighted** loss from the overall score:
+  `effective_weight × (100 − score)`. Across included categories, weighted
+  contributions sum to the overall score and contributions plus lost points
+  sum to 100, allowing for display rounding. The documented reconciliation
+  tolerance is **0.05 points** (`rounding_tolerance`); e.g. two-decimal
+  category contributions can differ from the overall score by 0.01.
+- Bands are applied to the final displayed overall score:
+
+| Score | Band |
+|---:|---|
+| 85 or above | Good |
+| 70 to below 85 | Needs review |
+| 50 to below 70 | Poor |
+| Below 50 | Critical |
+
+`calculate_score(...)` returns the formula version (`score-v1`), overall score,
+band, each category's score, original and effective weights, weighted
+contribution, weighted points lost, issue count, denominator, count labels,
+exclusion reason/detail, plus excluded-category summaries and weight totals.
+These fields provide the counts and denominators needed for transparent
+score-v1 reporting.
+
+### Rule-based recommendations
+
+`generate_recommendations(...)` builds deterministic, deduplicated
+recommendations directly from the audit's findings and score exclusions. Each
+recommendation includes:
+
+- `issue` (the detected problem), `category`, and `code`;
+- `column` when the finding applies to one column, otherwise `null`;
+- `count`, `denominator`, `percentage`, and `unit`;
+- `severity` (`high`, `medium`, `low`, or `info`);
+- `potential_impact` and `suggested_action`;
+- capped `examples`, `examples_shown`, and `examples_truncated`.
+
+Examples are limited to **3** per recommendation by default
+(`max_recommendation_examples`). To avoid repetitive output, at most **5**
+column-specific recommendations are shown per category/case by default
+(`max_column_recommendations`); additional affected columns are summarized in
+one aggregate recommendation.
+
+Severity is rule-based, not a prediction of business impact:
+
+- Missing values: `high` at 50% or more of a column's rows, `medium` at 20% or
+  more, otherwise `low`.
+- Exact duplicates: `high` at 20% or more of rows, `medium` at 5% or more,
+  otherwise `low`.
+- Consistency mismatches: `high` at 20% or more of evaluated cells in the
+  column, `medium` at 5% or more, otherwise `low`.
+- Potential outliers: `high` at 20% or more of evaluated numeric values,
+  `medium` at 10% or more, otherwise `low` (aligned with the outlier-health
+  tolerance).
+- Uncertain column types are reported at `low` severity; excluded checks are
+  reported at `info` severity.
+
+Recommendations deliberately avoid unsafe claims or actions:
+
+- Outliers are described as **potential anomalies, not confirmed errors**, and
+  the action asks for source/domain review before deciding how to handle them.
+- Consistency mismatches are described as review flags; the dominant type or
+  format is not assumed to be automatically correct.
+- No recommendation suggests deleting or overwriting records automatically.
+  Duplicate and mismatch actions point to source review and documented
+  correction; DataLens leaves data unchanged.
+- Uncertain columns explain why they were not scored by consistency analysis,
+  and excluded categories explain their original weight and redistribution.
+
+### Core audit orchestration
+
+`audit_dataset(dataset, ...)` in `datalens/core/audit.py` runs the complete M3
+pipeline once and returns an `AuditResult`:
+
+- It calls profiling, duplicate detection, consistency analysis, and outlier
+  screening once each, then reuses the profile's missing-value summary for
+  scoring instead of recalculating missing values.
+- It calculates `score-v1` once from those summaries and generates
+  recommendations once from the same findings.
+- The source DataFrame is never modified.
+- `AuditResult.to_dict()` is strictly JSON-serializable (no NaN/Infinity) and
+  contains: `dataset` (filename, encoding, row/column counts, names), `profile`
+  (column profiles and limited preview), `missing`, `duplicates`,
+  `consistency`, `outliers`, `score`, `recommendations`, and
+  `recommendation_count`.
+- Options such as `preview_rows`, `missing_tokens`, dominance thresholds,
+  example limits, and recommendation limits are passed through to the relevant
+  checks. Missing tokens are shared across missing, consistency, and outlier
+  analyses.
+
+### M3 limitations
+
+- `score-v1` weights and bands are fixed project choices, not validated
+  industry benchmarks. A high score does not prove fitness for a specific
+  business use.
+- Excluding a category changes the effective weights, so overall scores from
+  datasets with different excluded categories are not directly comparable
+  without checking `effective_weight` and `excluded_categories`.
+- Recommendations are rule-based text assembled from findings; they do not
+  understand domain-specific business rules and should be reviewed by a data
+  owner.
+- Severity thresholds are presentation heuristics based on percentages, not
+  estimates of real-world impact or statistical significance.
+- Examples shown in recommendations are capped; counts and denominators remain
+  complete and should be used for decisions.
+- Flask API routes, persistence, and frontend presentation are intentionally
+  not part of M3.
+
 ## Run locally
 
 From the project root in PowerShell:
@@ -295,8 +444,11 @@ column limits, missing tokens and their limitations, conservative type
 inference, exact duplicate groups and counts, zero-padded identifiers and mixed
 or ambiguous date formats in consistency analysis, uncertain and empty columns,
 IQR statistics, fences, exclusions and skip reasons, outlier numerical limits,
-no-mutation checks, strict JSON serialization, and Flask independence of
-`datalens.core`.
+exact score-v1 calculations and band boundaries, weight renormalization and
+excluded categories, unrounded intermediate calculations, clean/messy/all-
+missing/constant/text-only audits, recommendation relevance/severity/example
+caps and excluded-check explanations, single-pass orchestration, no-mutation
+checks, strict JSON serialization, and Flask independence of `datalens.core`.
 
 GitHub Actions runs the same suite on every push and pull request using Python
 3.14.7 and the pinned dependencies.
@@ -309,6 +461,7 @@ config.py                      # Approved limits and shared settings
 datalens/
   __init__.py                  # Flask application factory
   core/                        # Flask-independent analysis logic
+    audit.py                   # End-to-end audit orchestration
     consistency.py             # Type and date-format consistency analysis
     duplicates.py              # Exact full-row duplicate detection
     errors.py                  # Structured validation errors
@@ -317,6 +470,8 @@ datalens/
     missing.py                 # Missing tokens and per-column statistics
     outliers.py                # IQR outlier screening and skip reporting
     profiler.py                # Summary, preview, conservative type inference
+    recommendations.py         # Rule-based recommendations from findings
+    scoring.py                 # Transparent score-v1 calculation
   templates/index.html         # M0 placeholder page
   static/css/styles.css
 tests/                         # Pytest suite
