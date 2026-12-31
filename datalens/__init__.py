@@ -19,7 +19,7 @@ def create_app(config_class=Config):
 
     @app.get("/")
     def index():
-        """Render the placeholder page for milestone M0."""
+        """Render the DataLens upload and audit dashboard shell."""
         return render_template("index.html")
 
     return app

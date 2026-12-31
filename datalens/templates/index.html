@@ -3,40 +3,517 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="DataLens audits CSV datasets for quality issues and explains how to fix them.">
+    <meta name="description" content="DataLens audits CSV datasets for quality issues and explains how to address them.">
     <title>DataLens — Data Quality Auditor</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
-<body>
-    <main class="shell">
-        <section class="hero" aria-labelledby="page-title">
-            <p class="eyebrow">SOSC Recruitment Challenge 3 · Open Innovation</p>
-            <h1 id="page-title">Data<span>Lens</span></h1>
-            <p class="subtitle">Data Quality Auditor</p>
-            <p class="lead">
-                See what is really going on in your CSV files: missing values,
-                duplicates, inconsistent formats, and unusual numbers.
-            </p>
+<body data-max-file-size-bytes="{{ config.MAX_FILE_SIZE_BYTES }}">
+    <a class="skip-link" href="#main-content">Skip to main content</a>
 
-            <div class="status-card" role="status">
-                <span class="status-dot" aria-hidden="true"></span>
-                <div>
-                    <strong>Project foundation is running</strong>
-                    <p>CSV upload and audit features are being built in the next milestone.</p>
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="brand" href="/" aria-label="DataLens home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" width="32" height="32" fill="none">
+                        <rect width="32" height="32" rx="9" fill="currentColor"/>
+                        <circle cx="15" cy="15" r="6.25" stroke="white" stroke-width="2.4"/>
+                        <path d="M19.6 19.6L24 24" stroke="white" stroke-width="2.4" stroke-linecap="round"/>
+                    </svg>
+                </span>
+                <span class="brand-copy">
+                    <strong>DataLens</strong>
+                    <span>Data Quality Auditor</span>
+                </span>
+            </a>
+            <div class="header-actions">
+                <span class="privacy-pill">In-memory audit</span>
+                <button type="button" id="header-reset-button" class="btn btn-secondary btn-small" hidden>
+                    Audit another dataset
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main id="main-content" class="container main-content">
+        <!-- Upload state -->
+        <section id="upload-section" class="upload-layout" aria-labelledby="upload-heading">
+            <div class="intro-panel">
+                <p class="eyebrow">CSV quality audit</p>
+                <h1 id="upload-heading" tabindex="-1">Understand your dataset before you use it.</h1>
+                <p class="lead">
+                    Upload a CSV to get a transparent quality score, detailed findings,
+                    and practical review recommendations. Every result comes from the
+                    data in the file you choose.
+                </p>
+
+                <ul class="feature-list" aria-label="What DataLens checks">
+                    <li>
+                        <span class="feature-dot feature-indigo" aria-hidden="true"></span>
+                        <div>
+                            <strong>Transparent score</strong>
+                            <span>Completeness, uniqueness, consistency, and outlier health.</span>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="feature-dot feature-amber" aria-hidden="true"></span>
+                        <div>
+                            <strong>Column-level findings</strong>
+                            <span>Missing values, duplicates, mixed formats, and potential anomalies.</span>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="feature-dot feature-green" aria-hidden="true"></span>
+                        <div>
+                            <strong>Shareable report</strong>
+                            <span>Download a self-contained HTML report or export the JSON result.</span>
+                        </div>
+                    </li>
+                </ul>
+
+                <p class="privacy-note">
+                    Files are processed in memory for this audit and are never permanently stored.
+                </p>
+            </div>
+
+            <div class="upload-card card">
+                <div class="card-heading">
+                    <div>
+                        <p class="eyebrow">Start an audit</p>
+                        <h2>Upload your CSV</h2>
+                    </div>
+                </div>
+
+                <form id="upload-form" novalidate>
+                    <div
+                        id="dropzone"
+                        class="dropzone"
+                        role="button"
+                        tabindex="0"
+                        aria-controls="file-input"
+                        aria-describedby="upload-limits"
+                    >
+                        <input
+                            id="file-input"
+                            class="visually-hidden"
+                            type="file"
+                            name="file"
+                            accept=".csv,text/csv"
+                            tabindex="-1"
+                        >
+                        <span class="dropzone-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="none">
+                                <path d="M12 16V4M12 4L7.5 8.5M12 4L16.5 8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M5 14.5V18.25C5 19.22 5.78 20 6.75 20H17.25C18.22 20 19 19.22 19 18.25V14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <p class="dropzone-title">Drag and drop a CSV here</p>
+                        <p class="dropzone-hint">or <span class="dropzone-link">choose a file</span> from your computer</p>
+                    </div>
+
+                    <div id="file-selection" class="file-selection" hidden>
+                        <span class="file-type-badge" aria-hidden="true">CSV</span>
+                        <div class="file-meta">
+                            <strong id="selected-filename"></strong>
+                            <span id="selected-filesize"></span>
+                        </div>
+                        <button type="button" id="remove-file-button" class="btn btn-ghost btn-small">
+                            Remove
+                        </button>
+                    </div>
+
+                    <ul id="upload-limits" class="limit-list" aria-label="Supported file format and limits">
+                        <li>CSV only</li>
+                        <li>Up to 5 MB</li>
+                        <li>Up to 50,000 rows</li>
+                        <li>Up to 50 columns</li>
+                    </ul>
+
+                    <div id="upload-error" class="alert alert-error" role="alert" hidden>
+                        <strong>Could not analyze the file</strong>
+                        <p id="upload-error-message"></p>
+                    </div>
+
+                    <button type="submit" id="analyze-button" class="btn btn-primary btn-block" disabled>
+                        <span class="spinner" aria-hidden="true"></span>
+                        <span id="analyze-button-label">Analyze dataset</span>
+                    </button>
+
+                    <p id="upload-status" class="status-line" role="status" aria-live="polite"></p>
+                </form>
+            </div>
+        </section>
+
+        <!-- Results dashboard -->
+        <section id="dashboard-section" class="dashboard" aria-labelledby="dashboard-heading" hidden>
+            <div class="dashboard-heading">
+                <div class="dashboard-title">
+                    <p class="eyebrow">Audit results</p>
+                    <div class="dashboard-title-line">
+                        <h1 id="dashboard-heading" tabindex="-1">Dataset quality overview</h1>
+                        <span class="badge status-success">Audit complete</span>
+                    </div>
+                    <p class="dataset-line">
+                        <strong id="dataset-name"></strong>
+                        <span class="separator" aria-hidden="true">·</span>
+                        <span id="dataset-meta"></span>
+                    </p>
+                </div>
+                <div class="dashboard-actions" aria-label="Report and reset actions">
+                    <button type="button" id="download-report-button" class="btn btn-primary">
+                        Download HTML report
+                    </button>
+                    <button type="button" id="download-json-button" class="btn btn-secondary">
+                        Export JSON
+                    </button>
+                    <button type="button" id="dashboard-reset-button" class="btn btn-ghost">
+                        Audit another dataset
+                    </button>
                 </div>
             </div>
 
-            <ul class="pill-list" aria-label="Planned audit checks">
-                <li>Missing values</li>
-                <li>Duplicate records</li>
-                <li>Format consistency</li>
-                <li>Numerical outliers</li>
-            </ul>
+            <p class="notice notice-warning">
+                Downloaded reports and JSON exports may contain uploaded dataset values.
+                Store and share them carefully.
+            </p>
+
+            <!-- Overview -->
+            <div class="overview-layout" aria-label="Quality overview">
+                <article class="card score-card">
+                    <div class="score-card-header">
+                        <div>
+                            <p class="metric-label">Overall quality score</p>
+                            <p class="score-version" id="score-version">score-v1</p>
+                        </div>
+                        <span id="score-band" class="badge">—</span>
+                    </div>
+
+                    <div class="score-visual" id="score-visual">
+                        <svg class="score-ring" viewBox="0 0 120 120" aria-hidden="true">
+                            <circle class="score-ring-track" cx="60" cy="60" r="52"></circle>
+                            <circle id="score-ring-value" class="score-ring-value" cx="60" cy="60" r="52"></circle>
+                        </svg>
+                        <div class="score-center">
+                            <span id="overall-score" class="score-number">—</span>
+                            <span class="score-denominator">/ 100</span>
+                        </div>
+                    </div>
+
+                    <p id="score-summary" class="score-summary"></p>
+                    <p class="fine-print">
+                        A project-specific decision aid, not an industry standard or proof of dataset usability.
+                    </p>
+                </article>
+
+                <div class="overview-metrics">
+                    <article class="card metric-card" id="metric-card-missing">
+                        <p class="metric-label">Missing cells</p>
+                        <p class="metric-value" id="metric-missing-value">—</p>
+                        <p class="metric-detail" id="metric-missing-detail"></p>
+                    </article>
+                    <article class="card metric-card" id="metric-card-duplicates">
+                        <p class="metric-label">Extra duplicate rows</p>
+                        <p class="metric-value" id="metric-duplicates-value">—</p>
+                        <p class="metric-detail" id="metric-duplicates-detail"></p>
+                    </article>
+                    <article class="card metric-card" id="metric-card-inconsistency">
+                        <p class="metric-label">Inconsistent cells</p>
+                        <p class="metric-value" id="metric-inconsistency-value">—</p>
+                        <p class="metric-detail" id="metric-inconsistency-detail"></p>
+                    </article>
+                    <article class="card metric-card" id="metric-card-outliers">
+                        <p class="metric-label">Potential outlier cells</p>
+                        <p class="metric-value" id="metric-outliers-value">—</p>
+                        <p class="metric-detail" id="metric-outliers-detail"></p>
+                    </article>
+                </div>
+            </div>
+
+            <!-- Score breakdown -->
+            <section class="card section-card" aria-labelledby="score-breakdown-heading">
+                <div class="section-header">
+                    <div>
+                        <h2 id="score-breakdown-heading">Score breakdown</h2>
+                        <p>Original weights show the fixed score-v1 model. Effective weights show how those weights are redistributed when a category has no eligible denominator.</p>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table score-table" aria-label="Score categories, weights, and contributions">
+                        <thead>
+                            <tr>
+                                <th scope="col">Category</th>
+                                <th scope="col">Score</th>
+                                <th scope="col">Original weight</th>
+                                <th scope="col">Effective weight</th>
+                                <th scope="col">Weighted contribution</th>
+                                <th scope="col">Points lost</th>
+                                <th scope="col">Evidence</th>
+                            </tr>
+                        </thead>
+                        <tbody id="score-categories-body"></tbody>
+                        <tfoot id="score-totals"></tfoot>
+                    </table>
+                </div>
+                <p id="score-rounding-note" class="table-note"></p>
+                <div id="excluded-categories-block" class="excluded-block" hidden>
+                    <h3>Excluded categories</h3>
+                    <p class="table-note">An excluded category is shown as N/A instead of zero because it had no eligible denominator. Its original weight was redistributed across included categories.</p>
+                    <ul id="excluded-categories-list" class="excluded-list"></ul>
+                </div>
+            </section>
+
+            <!-- Charts -->
+            <section aria-labelledby="charts-heading">
+                <div class="section-heading">
+                    <div>
+                        <h2 id="charts-heading">Visual overview</h2>
+                        <p>Charts use only the counts and scores returned by the audit.</p>
+                    </div>
+                </div>
+                <div class="chart-grid">
+                    <article class="card chart-card">
+                        <div class="chart-card-header">
+                            <h3>Missing values by column</h3>
+                            <span class="chart-unit">% of rows</span>
+                        </div>
+                        <div id="missing-chart-wrap" class="chart-canvas-wrap">
+                            <canvas id="missing-chart" role="img" aria-label="Missing-value percentages by column"></canvas>
+                            <div id="missing-chart-empty" class="chart-empty" hidden></div>
+                        </div>
+                        <p id="missing-chart-note" class="chart-note" hidden></p>
+                    </article>
+
+                    <article class="card chart-card">
+                        <div class="chart-card-header">
+                            <h3>Category quality scores</h3>
+                            <span class="chart-unit">0–100</span>
+                        </div>
+                        <div id="category-chart-wrap" class="chart-canvas-wrap">
+                            <canvas id="category-chart" role="img" aria-label="Quality scores by category"></canvas>
+                            <div id="category-chart-empty" class="chart-empty" hidden></div>
+                        </div>
+                        <p id="category-chart-note" class="chart-note" hidden></p>
+                    </article>
+
+                    <article class="card chart-card chart-card-wide">
+                        <div class="chart-card-header">
+                            <h3>Potential outliers by eligible numeric column</h3>
+                            <span class="chart-unit">% of eligible values</span>
+                        </div>
+                        <div id="outlier-chart-wrap" class="chart-canvas-wrap">
+                            <canvas id="outlier-chart" role="img" aria-label="Potential outlier percentages by eligible numeric column"></canvas>
+                            <div id="outlier-chart-empty" class="chart-empty" hidden></div>
+                        </div>
+                        <p id="outlier-chart-note" class="chart-note" hidden></p>
+                    </article>
+                </div>
+            </section>
+
+            <!-- Recommendations -->
+            <section class="card section-card" aria-labelledby="recommendations-heading">
+                <div class="section-header">
+                    <div>
+                        <h2 id="recommendations-heading">Recommendations</h2>
+                        <p id="recommendation-summary"></p>
+                    </div>
+                </div>
+                <div id="recommendation-list" class="recommendation-list"></div>
+                <p id="recommendations-empty" class="empty-state" hidden>
+                    No review actions were triggered by the audit rules for this dataset.
+                </p>
+            </section>
+
+            <!-- Dataset preview and column types -->
+            <section class="card section-card" aria-labelledby="preview-heading">
+                <div class="section-header">
+                    <div>
+                        <h2 id="preview-heading">Dataset preview and inferred column types</h2>
+                        <p id="preview-summary"></p>
+                    </div>
+                </div>
+                <div class="table-wrap preview-wrap">
+                    <table class="data-table preview-table" aria-label="Dataset preview preserving original cell text">
+                        <thead id="preview-head"></thead>
+                        <tbody id="preview-body"></tbody>
+                    </table>
+                </div>
+                <h3 class="subsection-title">Inferred column types</h3>
+                <div class="table-wrap">
+                    <table class="data-table" aria-label="Inferred column types and missing counts">
+                        <thead>
+                            <tr>
+                                <th scope="col">Column</th>
+                                <th scope="col">Inferred type</th>
+                                <th scope="col">Type confidence</th>
+                                <th scope="col">Missing values</th>
+                                <th scope="col">Observed type counts</th>
+                            </tr>
+                        </thead>
+                        <tbody id="column-types-body"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Missing-value findings -->
+            <section class="card section-card" aria-labelledby="missing-findings-heading">
+                <div class="section-header">
+                    <div>
+                        <h2 id="missing-findings-heading">Missing-value findings</h2>
+                        <p id="missing-findings-summary"></p>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table" aria-label="Missing-value counts and percentages by column">
+                        <thead>
+                            <tr>
+                                <th scope="col">Column</th>
+                                <th scope="col">Missing cells</th>
+                                <th scope="col">Column rows</th>
+                                <th scope="col">Missing percentage</th>
+                            </tr>
+                        </thead>
+                        <tbody id="missing-findings-body"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Duplicate findings -->
+            <section class="card section-card" aria-labelledby="duplicates-heading">
+                <div class="section-header">
+                    <div>
+                        <h2 id="duplicates-heading">Duplicate groups</h2>
+                        <p id="duplicates-summary"></p>
+                    </div>
+                </div>
+                <div id="duplicates-content"></div>
+            </section>
+
+            <!-- Consistency findings -->
+            <section class="card section-card" aria-labelledby="consistency-heading">
+                <div class="section-header">
+                    <div>
+                        <h2 id="consistency-heading">Consistency findings</h2>
+                        <p id="consistency-summary"></p>
+                    </div>
+                </div>
+                <div id="consistency-content"></div>
+                <div id="uncertain-columns-block" class="finding-block" hidden>
+                    <h3>Uncertain columns excluded from consistency scoring</h3>
+                    <p class="table-note">No type reached the dominance threshold for these columns, so they were not guessed or scored for consistency.</p>
+                    <div class="table-wrap">
+                        <table class="data-table" aria-label="Columns with uncertain inferred types">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Column</th>
+                                    <th scope="col">Inferred type</th>
+                                    <th scope="col">Top-type confidence</th>
+                                    <th scope="col">Non-missing values</th>
+                                    <th scope="col">Observed type counts</th>
+                                </tr>
+                            </thead>
+                            <tbody id="uncertain-columns-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div id="empty-columns-block" class="finding-block" hidden>
+                    <h3>All-missing columns</h3>
+                    <p id="empty-columns-summary" class="table-note"></p>
+                </div>
+            </section>
+
+            <!-- Outlier findings -->
+            <section class="card section-card" aria-labelledby="outliers-heading">
+                <div class="section-header">
+                    <div>
+                        <h2 id="outliers-heading">Outlier screening</h2>
+                        <p id="outlier-summary"></p>
+                    </div>
+                </div>
+                <p class="notice notice-info">
+                    Potential outliers are review candidates, not confirmed errors. Values outside the IQR fences can be genuine extremes.
+                </p>
+                <p id="outlier-columns-empty" class="empty-state" hidden>
+                    N/A — no numeric column met the outlier screening requirements. At least 10 finite numeric values are needed in a non-constant, non-identifier numeric column.
+                </p>
+                <div id="outlier-columns-content" class="outlier-column-list"></div>
+                <div id="skipped-columns-block" class="finding-block" hidden>
+                    <h3>Skipped columns</h3>
+                    <p id="skipped-columns-summary" class="table-note"></p>
+                    <div class="table-wrap">
+                        <table class="data-table" aria-label="Columns skipped by outlier screening and their reasons">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Column</th>
+                                    <th scope="col">Inferred type</th>
+                                    <th scope="col">Reason</th>
+                                    <th scope="col">Detail</th>
+                                </tr>
+                            </thead>
+                            <tbody id="skipped-columns-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Methodology -->
+            <section class="card section-card methodology-card" aria-labelledby="methodology-heading">
+                <div class="section-header">
+                    <div>
+                        <h2 id="methodology-heading">About score-v1</h2>
+                        <p>DataLens uses a fixed, transparent scoring model to summarize four observable quality signals. It is a project-specific decision aid, not an industry standard or proof that the dataset is fit for a particular purpose.</p>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table methodology-table" aria-label="score-v1 weights and formulas">
+                        <thead>
+                            <tr>
+                                <th scope="col">Category</th>
+                                <th scope="col">Weight</th>
+                                <th scope="col">Score formula</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Completeness</td>
+                                <td>30%</td>
+                                <td><code>100 × (1 − missing cells / total cells)</code></td>
+                            </tr>
+                            <tr>
+                                <td>Uniqueness</td>
+                                <td>20%</td>
+                                <td><code>100 × (1 − extra duplicate rows / total rows)</code></td>
+                            </tr>
+                            <tr>
+                                <td>Consistency</td>
+                                <td>35%</td>
+                                <td><code>100 × (1 − inconsistent cells / evaluated non-missing cells)</code></td>
+                            </tr>
+                            <tr>
+                                <td>Outlier health</td>
+                                <td>15%</td>
+                                <td><code>100 × (1 − min(1, outlier rate / 0.20))</code></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="methodology-notes">
+                    <p><strong>Bands:</strong> Good ≥ 85 · Needs review ≥ 70 · Poor ≥ 50 · Critical &lt; 50.</p>
+                    <p><strong>Excluded categories:</strong> A category with no eligible denominator is shown as N/A, not zero. Remaining original weights are renormalized proportionally and reported as effective weights.</p>
+                    <p><strong>Limitations:</strong> Rules and thresholds cannot understand every business context. Outliers are potential anomalies only, recommendations are rule-based, and capped examples do not change the full counts and denominators.</p>
+                </div>
+            </section>
         </section>
     </main>
 
-    <footer>
-        Built with Flask · Datasets will be processed in memory, never stored
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <span>DataLens · Data Quality Auditor</span>
+            <span>Datasets are processed in memory and are never permanently stored.</span>
+        </div>
     </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+    <script type="module" src="{{ url_for('static', filename='js/app.mjs') }}"></script>
 </body>
 </html>

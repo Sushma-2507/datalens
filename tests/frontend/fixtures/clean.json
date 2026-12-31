@@ -1,0 +1,320 @@
+{
+  "consistency": {
+    "applicable": true,
+    "columns": [
+      {
+        "ambiguous_date_count": 0,
+        "column": "id",
+        "date_format_counts": {},
+        "dominant_date_format": null,
+        "evaluated_value_count": 10,
+        "examples": [],
+        "examples_shown": 0,
+        "examples_truncated": false,
+        "format_confidence": null,
+        "format_inconsistent_count": 0,
+        "format_uncertain": false,
+        "inconsistent_cell_count": 0,
+        "inconsistent_percentage": 0.0,
+        "inferred_type": "text",
+        "type_confidence": 1.0,
+        "type_inconsistent_count": 0
+      },
+      {
+        "ambiguous_date_count": 0,
+        "column": "amount",
+        "date_format_counts": {},
+        "dominant_date_format": null,
+        "evaluated_value_count": 10,
+        "examples": [],
+        "examples_shown": 0,
+        "examples_truncated": false,
+        "format_confidence": null,
+        "format_inconsistent_count": 0,
+        "format_uncertain": false,
+        "inconsistent_cell_count": 0,
+        "inconsistent_percentage": 0.0,
+        "inferred_type": "integer",
+        "type_confidence": 1.0,
+        "type_inconsistent_count": 0
+      }
+    ],
+    "date_format_dominance_threshold": 0.8,
+    "empty_columns": [],
+    "evaluated_cell_count": 20,
+    "evaluated_column_count": 2,
+    "format_inconsistent_cell_count": 0,
+    "inconsistent_cell_count": 0,
+    "inconsistent_percentage": 0.0,
+    "max_examples_per_column": 5,
+    "total_columns": 2,
+    "total_rows": 10,
+    "type_inconsistent_cell_count": 0,
+    "uncertain_column_count": 0,
+    "uncertain_columns": []
+  },
+  "dataset": {
+    "column_count": 2,
+    "column_names": [
+      "id",
+      "amount"
+    ],
+    "encoding": "utf-8",
+    "filename": "clean.csv",
+    "row_count": 10
+  },
+  "duplicates": {
+    "applicable": true,
+    "duplicate_group_count": 0,
+    "extra_duplicate_percentage": 0.0,
+    "extra_duplicate_rows": 0,
+    "groups": [],
+    "groups_shown": 0,
+    "groups_truncated": false,
+    "max_row_references": 5,
+    "rows_in_duplicate_groups": 0,
+    "rows_in_duplicate_groups_percentage": 0.0,
+    "total_rows": 10
+  },
+  "missing": {
+    "columns": [
+      {
+        "column": "id",
+        "missing_count": 0,
+        "missing_percentage": 0.0
+      },
+      {
+        "column": "amount",
+        "missing_count": 0,
+        "missing_percentage": 0.0
+      }
+    ],
+    "overall_percentage": 0.0,
+    "tokens": [
+      "",
+      "NA",
+      "N/A",
+      "NaN",
+      "NULL",
+      "None",
+      "nil",
+      "missing",
+      "?",
+      "-"
+    ],
+    "total_cells": 20,
+    "total_missing": 0
+  },
+  "outliers": {
+    "applicable": true,
+    "columns": [
+      {
+        "column": "amount",
+        "examples": [],
+        "examples_shown": 0,
+        "examples_truncated": false,
+        "inferred_type": "integer",
+        "iqr": 4.5,
+        "lower_fence": -3.5,
+        "lower_outlier_count": 0,
+        "non_finite_excluded_count": 0,
+        "non_numeric_excluded_count": 0,
+        "outlier_count": 0,
+        "outlier_percentage": 0.0,
+        "q1": 3.25,
+        "q3": 7.75,
+        "type_confidence": 1.0,
+        "upper_fence": 14.5,
+        "upper_outlier_count": 0,
+        "valid_numeric_count": 10
+      }
+    ],
+    "evaluated_column_count": 1,
+    "evaluated_numeric_cell_count": 10,
+    "iqr_multiplier": 1.5,
+    "lower_outlier_count": 0,
+    "max_examples": 5,
+    "minimum_values_required": 10,
+    "non_finite_excluded_count": 0,
+    "non_numeric_excluded_count": 0,
+    "outlier_cell_count": 0,
+    "outlier_percentage": 0.0,
+    "quantile_method": "linear",
+    "skipped_column_count": 1,
+    "skipped_columns": [
+      {
+        "column": "id",
+        "detail": "Column name looks like an identifier; IQR screening is not meaningful for identifier values.",
+        "inferred_type": "text",
+        "non_finite_excluded_count": 0,
+        "non_numeric_excluded_count": 0,
+        "reason": "identifier_column",
+        "valid_numeric_count": 0
+      }
+    ],
+    "total_columns": 2,
+    "total_rows": 10,
+    "upper_outlier_count": 0
+  },
+  "profile": {
+    "columns": [
+      {
+        "inferred_type": "text",
+        "missing_count": 0,
+        "missing_percentage": 0.0,
+        "name": "id",
+        "type_confidence": 1.0,
+        "type_counts": {
+          "boolean": 0,
+          "date": 0,
+          "decimal": 0,
+          "integer": 0,
+          "text": 10
+        },
+        "type_uncertain": false
+      },
+      {
+        "inferred_type": "integer",
+        "missing_count": 0,
+        "missing_percentage": 0.0,
+        "name": "amount",
+        "type_confidence": 1.0,
+        "type_counts": {
+          "boolean": 0,
+          "date": 0,
+          "decimal": 0,
+          "integer": 10,
+          "text": 0
+        },
+        "type_uncertain": false
+      }
+    ],
+    "preview": {
+      "rows": [
+        [
+          "001",
+          "1"
+        ],
+        [
+          "002",
+          "2"
+        ],
+        [
+          "003",
+          "3"
+        ],
+        [
+          "004",
+          "4"
+        ],
+        [
+          "005",
+          "5"
+        ],
+        [
+          "006",
+          "6"
+        ],
+        [
+          "007",
+          "7"
+        ],
+        [
+          "008",
+          "8"
+        ],
+        [
+          "009",
+          "9"
+        ],
+        [
+          "010",
+          "10"
+        ]
+      ],
+      "rows_shown": 10,
+      "total_rows": 10,
+      "truncated": false
+    }
+  },
+  "recommendation_count": 0,
+  "recommendations": [],
+  "score": {
+    "band": "Good",
+    "categories": [
+      {
+        "count_label": "missing cells",
+        "denominator": 20,
+        "denominator_label": "total cells",
+        "effective_weight": 0.3,
+        "exclusion_detail": null,
+        "exclusion_reason": null,
+        "included": true,
+        "issue_count": 0,
+        "key": "completeness",
+        "label": "Completeness",
+        "original_weight": 0.3,
+        "points_lost": 0.0,
+        "score": 100.0,
+        "weighted_contribution": 30.0
+      },
+      {
+        "count_label": "extra duplicate rows",
+        "denominator": 10,
+        "denominator_label": "total rows",
+        "effective_weight": 0.2,
+        "exclusion_detail": null,
+        "exclusion_reason": null,
+        "included": true,
+        "issue_count": 0,
+        "key": "uniqueness",
+        "label": "Uniqueness",
+        "original_weight": 0.2,
+        "points_lost": 0.0,
+        "score": 100.0,
+        "weighted_contribution": 20.0
+      },
+      {
+        "count_label": "inconsistent cells",
+        "denominator": 20,
+        "denominator_label": "evaluated non-missing cells",
+        "effective_weight": 0.35,
+        "exclusion_detail": null,
+        "exclusion_reason": null,
+        "included": true,
+        "issue_count": 0,
+        "key": "consistency",
+        "label": "Consistency",
+        "original_weight": 0.35,
+        "points_lost": 0.0,
+        "score": 100.0,
+        "weighted_contribution": 35.0
+      },
+      {
+        "count_label": "outlier cells",
+        "denominator": 10,
+        "denominator_label": "evaluated numeric cells",
+        "effective_weight": 0.15,
+        "exclusion_detail": null,
+        "exclusion_reason": null,
+        "included": true,
+        "issue_count": 0,
+        "key": "outlier_health",
+        "label": "Outlier health",
+        "original_weight": 0.15,
+        "points_lost": 0.0,
+        "score": 100.0,
+        "weighted_contribution": 15.0
+      }
+    ],
+    "effective_weight_total": 1.0,
+    "excluded_categories": [],
+    "included_original_weight_total": 1.0,
+    "original_weight_total": 1.0,
+    "overall_score": 100.0,
+    "rounding_tolerance": 0.05,
+    "score_version": "score-v1",
+    "total_points_lost": 0.0,
+    "weighted_contribution_total": 100.0
+  }
+}

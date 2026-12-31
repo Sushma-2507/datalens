@@ -1,0 +1,665 @@
+{
+  "consistency": {
+    "applicable": true,
+    "columns": [
+      {
+        "ambiguous_date_count": 0,
+        "column": "id",
+        "date_format_counts": {},
+        "dominant_date_format": null,
+        "evaluated_value_count": 12,
+        "examples": [],
+        "examples_shown": 0,
+        "examples_truncated": false,
+        "format_confidence": null,
+        "format_inconsistent_count": 0,
+        "format_uncertain": false,
+        "inconsistent_cell_count": 0,
+        "inconsistent_percentage": 0.0,
+        "inferred_type": "text",
+        "type_confidence": 1.0,
+        "type_inconsistent_count": 0
+      },
+      {
+        "ambiguous_date_count": 0,
+        "column": "name",
+        "date_format_counts": {},
+        "dominant_date_format": null,
+        "evaluated_value_count": 12,
+        "examples": [],
+        "examples_shown": 0,
+        "examples_truncated": false,
+        "format_confidence": null,
+        "format_inconsistent_count": 0,
+        "format_uncertain": false,
+        "inconsistent_cell_count": 0,
+        "inconsistent_percentage": 0.0,
+        "inferred_type": "text",
+        "type_confidence": 1.0,
+        "type_inconsistent_count": 0
+      },
+      {
+        "ambiguous_date_count": 0,
+        "column": "amount",
+        "date_format_counts": {},
+        "dominant_date_format": null,
+        "evaluated_value_count": 11,
+        "examples": [
+          {
+            "observed_type": "text",
+            "reason": "type_mismatch",
+            "row_number": 3,
+            "value": "not-a-number",
+            "value_truncated": false
+          }
+        ],
+        "examples_shown": 1,
+        "examples_truncated": false,
+        "format_confidence": null,
+        "format_inconsistent_count": 0,
+        "format_uncertain": false,
+        "inconsistent_cell_count": 1,
+        "inconsistent_percentage": 9.09,
+        "inferred_type": "decimal",
+        "type_confidence": 0.909,
+        "type_inconsistent_count": 1
+      },
+      {
+        "ambiguous_date_count": 1,
+        "column": "when",
+        "date_format_counts": {
+          "iso_dash": 10,
+          "slash_ambiguous": 1,
+          "slash_dmy": 1
+        },
+        "dominant_date_format": "iso_dash",
+        "evaluated_value_count": 12,
+        "examples": [
+          {
+            "date_format_family": "slash_dmy",
+            "reason": "date_format_mismatch",
+            "row_number": 3,
+            "value": "31/12/2024",
+            "value_truncated": false
+          }
+        ],
+        "examples_shown": 1,
+        "examples_truncated": false,
+        "format_confidence": 0.909,
+        "format_inconsistent_count": 1,
+        "format_uncertain": false,
+        "inconsistent_cell_count": 1,
+        "inconsistent_percentage": 8.33,
+        "inferred_type": "date",
+        "type_confidence": 1.0,
+        "type_inconsistent_count": 0
+      },
+      {
+        "ambiguous_date_count": 0,
+        "column": "status",
+        "date_format_counts": {},
+        "dominant_date_format": null,
+        "evaluated_value_count": 11,
+        "examples": [],
+        "examples_shown": 0,
+        "examples_truncated": false,
+        "format_confidence": null,
+        "format_inconsistent_count": 0,
+        "format_uncertain": false,
+        "inconsistent_cell_count": 0,
+        "inconsistent_percentage": 0.0,
+        "inferred_type": "text",
+        "type_confidence": 1.0,
+        "type_inconsistent_count": 0
+      }
+    ],
+    "date_format_dominance_threshold": 0.8,
+    "empty_columns": [],
+    "evaluated_cell_count": 58,
+    "evaluated_column_count": 5,
+    "format_inconsistent_cell_count": 1,
+    "inconsistent_cell_count": 2,
+    "inconsistent_percentage": 3.45,
+    "max_examples_per_column": 5,
+    "total_columns": 5,
+    "total_rows": 12,
+    "type_inconsistent_cell_count": 1,
+    "uncertain_column_count": 0,
+    "uncertain_columns": []
+  },
+  "dataset": {
+    "column_count": 5,
+    "column_names": [
+      "id",
+      "name",
+      "amount",
+      "when",
+      "status"
+    ],
+    "encoding": "utf-8",
+    "filename": "messy.csv",
+    "row_count": 12
+  },
+  "duplicates": {
+    "applicable": true,
+    "duplicate_group_count": 2,
+    "extra_duplicate_percentage": 16.67,
+    "extra_duplicate_rows": 2,
+    "groups": [
+      {
+        "extra_count": 1,
+        "extra_row_numbers": [
+          11
+        ],
+        "extra_row_numbers_truncated": false,
+        "occurrence_count": 2,
+        "row_numbers": [
+          1,
+          11
+        ],
+        "row_numbers_truncated": false
+      },
+      {
+        "extra_count": 1,
+        "extra_row_numbers": [
+          12
+        ],
+        "extra_row_numbers_truncated": false,
+        "occurrence_count": 2,
+        "row_numbers": [
+          7,
+          12
+        ],
+        "row_numbers_truncated": false
+      }
+    ],
+    "groups_shown": 2,
+    "groups_truncated": false,
+    "max_row_references": 5,
+    "rows_in_duplicate_groups": 4,
+    "rows_in_duplicate_groups_percentage": 33.33,
+    "total_rows": 12
+  },
+  "missing": {
+    "columns": [
+      {
+        "column": "id",
+        "missing_count": 0,
+        "missing_percentage": 0.0
+      },
+      {
+        "column": "name",
+        "missing_count": 0,
+        "missing_percentage": 0.0
+      },
+      {
+        "column": "amount",
+        "missing_count": 1,
+        "missing_percentage": 8.33
+      },
+      {
+        "column": "when",
+        "missing_count": 0,
+        "missing_percentage": 0.0
+      },
+      {
+        "column": "status",
+        "missing_count": 1,
+        "missing_percentage": 8.33
+      }
+    ],
+    "overall_percentage": 3.33,
+    "tokens": [
+      "",
+      "NA",
+      "N/A",
+      "NaN",
+      "NULL",
+      "None",
+      "nil",
+      "missing",
+      "?",
+      "-"
+    ],
+    "total_cells": 60,
+    "total_missing": 2
+  },
+  "outliers": {
+    "applicable": true,
+    "columns": [
+      {
+        "column": "amount",
+        "examples": [],
+        "examples_shown": 0,
+        "examples_truncated": false,
+        "inferred_type": "decimal",
+        "iqr": 34.8125,
+        "lower_fence": -19.53125,
+        "lower_outlier_count": 0,
+        "non_finite_excluded_count": 0,
+        "non_numeric_excluded_count": 1,
+        "outlier_count": 0,
+        "outlier_percentage": 0.0,
+        "q1": 32.6875,
+        "q3": 67.5,
+        "type_confidence": 0.909,
+        "upper_fence": 119.71875,
+        "upper_outlier_count": 0,
+        "valid_numeric_count": 10
+      }
+    ],
+    "evaluated_column_count": 1,
+    "evaluated_numeric_cell_count": 10,
+    "iqr_multiplier": 1.5,
+    "lower_outlier_count": 0,
+    "max_examples": 5,
+    "minimum_values_required": 10,
+    "non_finite_excluded_count": 0,
+    "non_numeric_excluded_count": 1,
+    "outlier_cell_count": 0,
+    "outlier_percentage": 0.0,
+    "quantile_method": "linear",
+    "skipped_column_count": 4,
+    "skipped_columns": [
+      {
+        "column": "id",
+        "detail": "Column name looks like an identifier; IQR screening is not meaningful for identifier values.",
+        "inferred_type": "text",
+        "non_finite_excluded_count": 0,
+        "non_numeric_excluded_count": 0,
+        "reason": "identifier_column",
+        "valid_numeric_count": 0
+      },
+      {
+        "column": "name",
+        "detail": "Inferred type is text, not an integer or decimal measurement.",
+        "inferred_type": "text",
+        "non_finite_excluded_count": 0,
+        "non_numeric_excluded_count": 0,
+        "reason": "not_numeric",
+        "valid_numeric_count": 0
+      },
+      {
+        "column": "when",
+        "detail": "Inferred type is date, not an integer or decimal measurement.",
+        "inferred_type": "date",
+        "non_finite_excluded_count": 0,
+        "non_numeric_excluded_count": 0,
+        "reason": "not_numeric",
+        "valid_numeric_count": 0
+      },
+      {
+        "column": "status",
+        "detail": "Inferred type is text, not an integer or decimal measurement.",
+        "inferred_type": "text",
+        "non_finite_excluded_count": 0,
+        "non_numeric_excluded_count": 0,
+        "reason": "not_numeric",
+        "valid_numeric_count": 0
+      }
+    ],
+    "total_columns": 5,
+    "total_rows": 12,
+    "upper_outlier_count": 0
+  },
+  "profile": {
+    "columns": [
+      {
+        "inferred_type": "text",
+        "missing_count": 0,
+        "missing_percentage": 0.0,
+        "name": "id",
+        "type_confidence": 1.0,
+        "type_counts": {
+          "boolean": 0,
+          "date": 0,
+          "decimal": 0,
+          "integer": 0,
+          "text": 12
+        },
+        "type_uncertain": false
+      },
+      {
+        "inferred_type": "text",
+        "missing_count": 0,
+        "missing_percentage": 0.0,
+        "name": "name",
+        "type_confidence": 1.0,
+        "type_counts": {
+          "boolean": 0,
+          "date": 0,
+          "decimal": 0,
+          "integer": 0,
+          "text": 12
+        },
+        "type_uncertain": false
+      },
+      {
+        "inferred_type": "decimal",
+        "missing_count": 1,
+        "missing_percentage": 8.33,
+        "name": "amount",
+        "type_confidence": 0.909,
+        "type_counts": {
+          "boolean": 0,
+          "date": 0,
+          "decimal": 10,
+          "integer": 0,
+          "text": 1
+        },
+        "type_uncertain": false
+      },
+      {
+        "inferred_type": "date",
+        "missing_count": 0,
+        "missing_percentage": 0.0,
+        "name": "when",
+        "type_confidence": 1.0,
+        "type_counts": {
+          "boolean": 0,
+          "date": 12,
+          "decimal": 0,
+          "integer": 0,
+          "text": 0
+        },
+        "type_uncertain": false
+      },
+      {
+        "inferred_type": "text",
+        "missing_count": 1,
+        "missing_percentage": 8.33,
+        "name": "status",
+        "type_confidence": 1.0,
+        "type_counts": {
+          "boolean": 0,
+          "date": 0,
+          "decimal": 0,
+          "integer": 0,
+          "text": 11
+        },
+        "type_uncertain": false
+      }
+    ],
+    "preview": {
+      "rows": [
+        [
+          "001",
+          "Asha",
+          "10.50",
+          "2024-01-01",
+          "active"
+        ],
+        [
+          "002",
+          "Ravi",
+          "",
+          "2024-01-02",
+          "active"
+        ],
+        [
+          "003",
+          "Meera",
+          "not-a-number",
+          "31/12/2024",
+          "inactive"
+        ],
+        [
+          "004",
+          "John",
+          "30.25",
+          "01/02/2024",
+          "active"
+        ],
+        [
+          "005",
+          "Sara",
+          "40.00",
+          "2024-01-04",
+          ""
+        ],
+        [
+          "006",
+          "Dev",
+          "50.00",
+          "2024-01-05",
+          "active"
+        ],
+        [
+          "007",
+          "Nila",
+          "60.00",
+          "2024-01-06",
+          "inactive"
+        ],
+        [
+          "008",
+          "Arun",
+          "70.00",
+          "2024-01-07",
+          "active"
+        ],
+        [
+          "009",
+          "Kiran",
+          "80.00",
+          "2024-01-08",
+          "active"
+        ],
+        [
+          "010",
+          "Tara",
+          "90.00",
+          "2024-01-09",
+          "active"
+        ]
+      ],
+      "rows_shown": 10,
+      "total_rows": 12,
+      "truncated": true
+    }
+  },
+  "recommendation_count": 5,
+  "recommendations": [
+    {
+      "category": "uniqueness",
+      "code": "duplicate_rows",
+      "column": null,
+      "count": 2,
+      "denominator": 12,
+      "examples": [
+        {
+          "extra_count": 1,
+          "extra_row_numbers": [
+            11
+          ],
+          "extra_row_numbers_truncated": false,
+          "occurrence_count": 2,
+          "row_numbers": [
+            1,
+            11
+          ],
+          "row_numbers_truncated": false
+        },
+        {
+          "extra_count": 1,
+          "extra_row_numbers": [
+            12
+          ],
+          "extra_row_numbers_truncated": false,
+          "occurrence_count": 2,
+          "row_numbers": [
+            7,
+            12
+          ],
+          "row_numbers_truncated": false
+        }
+      ],
+      "examples_shown": 2,
+      "examples_truncated": false,
+      "issue": "Exact duplicate rows detected",
+      "percentage": 16.67,
+      "potential_impact": "Duplicate records can overstate counts, totals, and averages in downstream reports.",
+      "severity": "medium",
+      "suggested_action": "Review the flagged duplicate groups against the source system and document any correction before analysis. DataLens leaves the original data unchanged.",
+      "unit": "rows"
+    },
+    {
+      "category": "consistency",
+      "code": "consistency_mismatch",
+      "column": "amount",
+      "count": 1,
+      "denominator": 11,
+      "examples": [
+        {
+          "observed_type": "text",
+          "reason": "type_mismatch",
+          "row_number": 3,
+          "value": "not-a-number",
+          "value_truncated": false
+        }
+      ],
+      "examples_shown": 1,
+      "examples_truncated": false,
+      "issue": "Values do not match the inferred decimal type in column 'amount'",
+      "percentage": 9.09,
+      "potential_impact": "Mixed representations can break parsing, sorting, comparisons, and calculations that expect one format.",
+      "severity": "medium",
+      "suggested_action": "Compare the flagged values with the source system and confirm the intended type or date format; correct values during a reviewed cleaning step instead of assuming the dominant format is always right.",
+      "unit": "cells"
+    },
+    {
+      "category": "consistency",
+      "code": "consistency_mismatch",
+      "column": "when",
+      "count": 1,
+      "denominator": 12,
+      "examples": [
+        {
+          "date_format_family": "slash_dmy",
+          "reason": "date_format_mismatch",
+          "row_number": 3,
+          "value": "31/12/2024",
+          "value_truncated": false
+        }
+      ],
+      "examples_shown": 1,
+      "examples_truncated": false,
+      "issue": "Mixed date formats in column 'when'",
+      "percentage": 8.33,
+      "potential_impact": "Mixed representations can break parsing, sorting, comparisons, and calculations that expect one format.",
+      "severity": "medium",
+      "suggested_action": "Compare the flagged values with the source system and confirm the intended type or date format; correct values during a reviewed cleaning step instead of assuming the dominant format is always right.",
+      "unit": "cells"
+    },
+    {
+      "category": "completeness",
+      "code": "missing_values",
+      "column": "amount",
+      "count": 1,
+      "denominator": 12,
+      "examples": [],
+      "examples_shown": 0,
+      "examples_truncated": false,
+      "issue": "Missing values in column 'amount'",
+      "percentage": 8.33,
+      "potential_impact": "Incomplete values can bias counts, averages, and filters, or hide gaps in data collection.",
+      "severity": "low",
+      "suggested_action": "Confirm whether these blanks mean unknown, not applicable, or a failed entry; document the meaning and correct values at the source where appropriate.",
+      "unit": "cells"
+    },
+    {
+      "category": "completeness",
+      "code": "missing_values",
+      "column": "status",
+      "count": 1,
+      "denominator": 12,
+      "examples": [],
+      "examples_shown": 0,
+      "examples_truncated": false,
+      "issue": "Missing values in column 'status'",
+      "percentage": 8.33,
+      "potential_impact": "Incomplete values can bias counts, averages, and filters, or hide gaps in data collection.",
+      "severity": "low",
+      "suggested_action": "Confirm whether these blanks mean unknown, not applicable, or a failed entry; document the meaning and correct values at the source where appropriate.",
+      "unit": "cells"
+    }
+  ],
+  "score": {
+    "band": "Good",
+    "categories": [
+      {
+        "count_label": "missing cells",
+        "denominator": 60,
+        "denominator_label": "total cells",
+        "effective_weight": 0.3,
+        "exclusion_detail": null,
+        "exclusion_reason": null,
+        "included": true,
+        "issue_count": 2,
+        "key": "completeness",
+        "label": "Completeness",
+        "original_weight": 0.3,
+        "points_lost": 1.0,
+        "score": 96.67,
+        "weighted_contribution": 29.0
+      },
+      {
+        "count_label": "extra duplicate rows",
+        "denominator": 12,
+        "denominator_label": "total rows",
+        "effective_weight": 0.2,
+        "exclusion_detail": null,
+        "exclusion_reason": null,
+        "included": true,
+        "issue_count": 2,
+        "key": "uniqueness",
+        "label": "Uniqueness",
+        "original_weight": 0.2,
+        "points_lost": 3.33,
+        "score": 83.33,
+        "weighted_contribution": 16.67
+      },
+      {
+        "count_label": "inconsistent cells",
+        "denominator": 58,
+        "denominator_label": "evaluated non-missing cells",
+        "effective_weight": 0.35,
+        "exclusion_detail": null,
+        "exclusion_reason": null,
+        "included": true,
+        "issue_count": 2,
+        "key": "consistency",
+        "label": "Consistency",
+        "original_weight": 0.35,
+        "points_lost": 1.21,
+        "score": 96.55,
+        "weighted_contribution": 33.79
+      },
+      {
+        "count_label": "outlier cells",
+        "denominator": 10,
+        "denominator_label": "evaluated numeric cells",
+        "effective_weight": 0.15,
+        "exclusion_detail": null,
+        "exclusion_reason": null,
+        "included": true,
+        "issue_count": 0,
+        "key": "outlier_health",
+        "label": "Outlier health",
+        "original_weight": 0.15,
+        "points_lost": 0.0,
+        "score": 100.0,
+        "weighted_contribution": 15.0
+      }
+    ],
+    "effective_weight_total": 1.0,
+    "excluded_categories": [],
+    "included_original_weight_total": 1.0,
+    "original_weight_total": 1.0,
+    "overall_score": 94.46,
+    "rounding_tolerance": 0.05,
+    "score_version": "score-v1",
+    "total_points_lost": 5.54,
+    "weighted_contribution_total": 94.46
+  }
+}

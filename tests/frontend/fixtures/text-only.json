@@ -1,0 +1,322 @@
+{
+  "consistency": {
+    "applicable": true,
+    "columns": [
+      {
+        "ambiguous_date_count": 0,
+        "column": "id",
+        "date_format_counts": {},
+        "dominant_date_format": null,
+        "evaluated_value_count": 5,
+        "examples": [],
+        "examples_shown": 0,
+        "examples_truncated": false,
+        "format_confidence": null,
+        "format_inconsistent_count": 0,
+        "format_uncertain": false,
+        "inconsistent_cell_count": 0,
+        "inconsistent_percentage": 0.0,
+        "inferred_type": "text",
+        "type_confidence": 1.0,
+        "type_inconsistent_count": 0
+      },
+      {
+        "ambiguous_date_count": 0,
+        "column": "name",
+        "date_format_counts": {},
+        "dominant_date_format": null,
+        "evaluated_value_count": 5,
+        "examples": [],
+        "examples_shown": 0,
+        "examples_truncated": false,
+        "format_confidence": null,
+        "format_inconsistent_count": 0,
+        "format_uncertain": false,
+        "inconsistent_cell_count": 0,
+        "inconsistent_percentage": 0.0,
+        "inferred_type": "text",
+        "type_confidence": 1.0,
+        "type_inconsistent_count": 0
+      }
+    ],
+    "date_format_dominance_threshold": 0.8,
+    "empty_columns": [],
+    "evaluated_cell_count": 10,
+    "evaluated_column_count": 2,
+    "format_inconsistent_cell_count": 0,
+    "inconsistent_cell_count": 0,
+    "inconsistent_percentage": 0.0,
+    "max_examples_per_column": 5,
+    "total_columns": 2,
+    "total_rows": 5,
+    "type_inconsistent_cell_count": 0,
+    "uncertain_column_count": 0,
+    "uncertain_columns": []
+  },
+  "dataset": {
+    "column_count": 2,
+    "column_names": [
+      "id",
+      "name"
+    ],
+    "encoding": "utf-8",
+    "filename": "text-only.csv",
+    "row_count": 5
+  },
+  "duplicates": {
+    "applicable": true,
+    "duplicate_group_count": 0,
+    "extra_duplicate_percentage": 0.0,
+    "extra_duplicate_rows": 0,
+    "groups": [],
+    "groups_shown": 0,
+    "groups_truncated": false,
+    "max_row_references": 5,
+    "rows_in_duplicate_groups": 0,
+    "rows_in_duplicate_groups_percentage": 0.0,
+    "total_rows": 5
+  },
+  "missing": {
+    "columns": [
+      {
+        "column": "id",
+        "missing_count": 0,
+        "missing_percentage": 0.0
+      },
+      {
+        "column": "name",
+        "missing_count": 0,
+        "missing_percentage": 0.0
+      }
+    ],
+    "overall_percentage": 0.0,
+    "tokens": [
+      "",
+      "NA",
+      "N/A",
+      "NaN",
+      "NULL",
+      "None",
+      "nil",
+      "missing",
+      "?",
+      "-"
+    ],
+    "total_cells": 10,
+    "total_missing": 0
+  },
+  "outliers": {
+    "applicable": false,
+    "columns": [],
+    "evaluated_column_count": 0,
+    "evaluated_numeric_cell_count": 0,
+    "iqr_multiplier": 1.5,
+    "lower_outlier_count": 0,
+    "max_examples": 5,
+    "minimum_values_required": 10,
+    "non_finite_excluded_count": 0,
+    "non_numeric_excluded_count": 0,
+    "outlier_cell_count": 0,
+    "outlier_percentage": 0.0,
+    "quantile_method": "linear",
+    "skipped_column_count": 2,
+    "skipped_columns": [
+      {
+        "column": "id",
+        "detail": "Column name looks like an identifier; IQR screening is not meaningful for identifier values.",
+        "inferred_type": "text",
+        "non_finite_excluded_count": 0,
+        "non_numeric_excluded_count": 0,
+        "reason": "identifier_column",
+        "valid_numeric_count": 0
+      },
+      {
+        "column": "name",
+        "detail": "Inferred type is text, not an integer or decimal measurement.",
+        "inferred_type": "text",
+        "non_finite_excluded_count": 0,
+        "non_numeric_excluded_count": 0,
+        "reason": "not_numeric",
+        "valid_numeric_count": 0
+      }
+    ],
+    "total_columns": 2,
+    "total_rows": 5,
+    "upper_outlier_count": 0
+  },
+  "profile": {
+    "columns": [
+      {
+        "inferred_type": "text",
+        "missing_count": 0,
+        "missing_percentage": 0.0,
+        "name": "id",
+        "type_confidence": 1.0,
+        "type_counts": {
+          "boolean": 0,
+          "date": 0,
+          "decimal": 0,
+          "integer": 0,
+          "text": 5
+        },
+        "type_uncertain": false
+      },
+      {
+        "inferred_type": "text",
+        "missing_count": 0,
+        "missing_percentage": 0.0,
+        "name": "name",
+        "type_confidence": 1.0,
+        "type_counts": {
+          "boolean": 0,
+          "date": 0,
+          "decimal": 0,
+          "integer": 0,
+          "text": 5
+        },
+        "type_uncertain": false
+      }
+    ],
+    "preview": {
+      "rows": [
+        [
+          "001",
+          "Asha"
+        ],
+        [
+          "002",
+          "Ravi"
+        ],
+        [
+          "003",
+          "Meera"
+        ],
+        [
+          "004",
+          "John"
+        ],
+        [
+          "005",
+          "Sara"
+        ]
+      ],
+      "rows_shown": 5,
+      "total_rows": 5,
+      "truncated": false
+    }
+  },
+  "recommendation_count": 1,
+  "recommendations": [
+    {
+      "category": "outlier_health",
+      "code": "excluded_outlier_screen",
+      "column": null,
+      "count": 2,
+      "denominator": 2,
+      "examples": [
+        {
+          "column": "id",
+          "reason": "identifier_column"
+        },
+        {
+          "column": "name",
+          "reason": "not_numeric"
+        }
+      ],
+      "examples_shown": 2,
+      "examples_truncated": false,
+      "issue": "Outlier screening was not scored",
+      "percentage": 100.0,
+      "potential_impact": "The outlier-health category (15% original weight) was excluded because no numeric column met the screening requirements; its weight was redistributed to the remaining categories.",
+      "severity": "info",
+      "suggested_action": "Review the skipped-column reasons; IQR screening needs at least 10 finite numeric values in a non-constant measurement column that is not identifier-like.",
+      "unit": "columns"
+    }
+  ],
+  "score": {
+    "band": "Good",
+    "categories": [
+      {
+        "count_label": "missing cells",
+        "denominator": 10,
+        "denominator_label": "total cells",
+        "effective_weight": 0.35294117647058826,
+        "exclusion_detail": null,
+        "exclusion_reason": null,
+        "included": true,
+        "issue_count": 0,
+        "key": "completeness",
+        "label": "Completeness",
+        "original_weight": 0.3,
+        "points_lost": 0.0,
+        "score": 100.0,
+        "weighted_contribution": 35.29
+      },
+      {
+        "count_label": "extra duplicate rows",
+        "denominator": 5,
+        "denominator_label": "total rows",
+        "effective_weight": 0.23529411764705885,
+        "exclusion_detail": null,
+        "exclusion_reason": null,
+        "included": true,
+        "issue_count": 0,
+        "key": "uniqueness",
+        "label": "Uniqueness",
+        "original_weight": 0.2,
+        "points_lost": 0.0,
+        "score": 100.0,
+        "weighted_contribution": 23.53
+      },
+      {
+        "count_label": "inconsistent cells",
+        "denominator": 10,
+        "denominator_label": "evaluated non-missing cells",
+        "effective_weight": 0.4117647058823529,
+        "exclusion_detail": null,
+        "exclusion_reason": null,
+        "included": true,
+        "issue_count": 0,
+        "key": "consistency",
+        "label": "Consistency",
+        "original_weight": 0.35,
+        "points_lost": 0.0,
+        "score": 100.0,
+        "weighted_contribution": 41.18
+      },
+      {
+        "count_label": "outlier cells",
+        "denominator": 0,
+        "denominator_label": "evaluated numeric cells",
+        "effective_weight": 0.0,
+        "exclusion_detail": "No numeric column met the outlier screening requirements, so outlier health has no denominator.",
+        "exclusion_reason": "no_eligible_numeric_columns",
+        "included": false,
+        "issue_count": 0,
+        "key": "outlier_health",
+        "label": "Outlier health",
+        "original_weight": 0.15,
+        "points_lost": 0.0,
+        "score": null,
+        "weighted_contribution": 0.0
+      }
+    ],
+    "effective_weight_total": 1.0,
+    "excluded_categories": [
+      {
+        "detail": "No numeric column met the outlier screening requirements, so outlier health has no denominator.",
+        "key": "outlier_health",
+        "label": "Outlier health",
+        "original_weight": 0.15,
+        "reason": "no_eligible_numeric_columns"
+      }
+    ],
+    "included_original_weight_total": 0.85,
+    "original_weight_total": 1.0,
+    "overall_score": 100.0,
+    "rounding_tolerance": 0.05,
+    "score_version": "score-v1",
+    "total_points_lost": 0.0,
+    "weighted_contribution_total": 100.0
+  }
+}
