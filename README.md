@@ -9,8 +9,10 @@ never permanently stored.
 > **Status:** Milestones M0 (project foundation), M1 (ingestion and
 > profiling), M2 (core data quality checks), M3 (transparent scoring,
 > rule-based recommendations, and audit orchestration), M4 (Flask API
-> integration), and M5 (responsive frontend dashboard and downloadable audit
-> reports) are complete. Production deployment is milestone M6.
+> integration), M5 (responsive frontend dashboard and downloadable audit
+> reports), and M6 (Render deployment preparation) are complete. See
+> [Deploying to Render](#deploying-to-render) for the deployment steps and
+> post-deploy verification checklist.
 
 ## What works now
 
@@ -720,7 +722,10 @@ error envelopes, `Cache-Control: no-store`, delegation to `load_csv` and
 data, paths, tracebacks, or exception logs. Page/static tests verify the
 dashboard shell, local-only assets, vendored Chart.js and license, module
 imports, forbidden unsafe DOM sinks, no inline scripts/handlers, no browser
-storage APIs, and fixture shape/score consistency.
+storage APIs, and fixture shape/score consistency. Deployment tests verify the
+Render Blueprint, Python version pin, pinned Gunicorn dependency, disabled
+debug mode, `/healthz` wiring, and the documented `samples/sample_messy.csv`
+audit result.
 
 The Node.js suite covers display formatting and `N/A` handling, client-side
 file validation, API error/shape handling, pure chart models and chart
@@ -729,14 +734,19 @@ filenames, and JSON export fidelity. Fixtures in `tests/frontend/fixtures/` are
 recorded from real Flask API responses for clean, messy, text-only, and
 outlier datasets.
 
-GitHub Actions runs both the Python suite (Python 3.14.7, pinned dependencies)
-and the Node.js frontend tests (Node.js 24) on every push and pull request.
+GitHub Actions runs the Python suite (Python 3.14.7, pinned dependencies)
+followed by a Linux Gunicorn smoke test of the production start command, and
+the Node.js frontend tests (Node.js 24), on every push and pull request.
 
 ## Project layout
 
 ```text
-app.py                         # Entry point for Flask and Gunicorn
-config.py                      # Approved limits and shared settings
+app.py                         # WSGI entry point (app:app) for Flask and Gunicorn
+config.py                      # Approved limits, debug-off default, shared settings
+render.yaml                    # Render Blueprint (free Python web service)
+.python-version                # Pinned Python version for Render (3.14.7)
+samples/
+  sample_messy.csv             # Fictional demo dataset for evaluators
 datalens/
   __init__.py                  # Flask application factory
   api.py                       # HTTP routes, error envelope, strict JSON setup
@@ -756,19 +766,185 @@ datalens/
   static/css/styles.css        # Responsive frontend styles
   static/js/                   # ES modules: controller, API, validation, rendering, charts, reports
   static/vendor/               # Vendored Chart.js v4.6.4 and its MIT license
-tests/                         # Pytest suite, including Flask API and frontend contract tests
+tests/                         # Pytest suite: core, API, frontend contract, deployment
   frontend/                    # Node.js tests and real API response fixtures
-.github/workflows/ci.yml       # Push / pull-request test workflow (Python + Node.js)
+.github/workflows/ci.yml       # Push / pull-request workflow (Python, Gunicorn smoke, Node.js)
 pytest.ini
-requirements.txt               # Runtime dependencies
+requirements.txt               # Pinned runtime dependencies (installed on Render)
 requirements-dev.txt           # Runtime and test dependencies
 ```
 
-## Deployment
+## Sample dataset
 
-Deployment to Render with Gunicorn is planned for milestone M6, subject to
-hosting availability. The production start command will be:
+`samples/sample_messy.csv` is a small fictional dataset for evaluators. It has
+13 data rows and 5 columns (`id`, `name`, `age`, `salary`, `join_date`) and
+exhibits several deliberate issues:
 
-```text
-gunicorn app:app
+| Result | Expected value |
+|---|---:|
+| Overall score / band | `93.17` / Good |
+| Missing cells | 2 of 65 |
+| Duplicate groups / extra duplicate rows | 1 / 1 |
+| Inconsistent cells | 2 of 63 evaluated |
+| Potential outliers | 1 (`salary`, row 11) |
+| Recommendations | 6 |
+
+The file is sample data only and contains no real personal information.
+
+## Deploying to Render
+
+DataLens is prepared for a Render **Free** Python web service. No database,
+persistent disk, build step for frontend assets, or secret environment
+variables are required.
+
+### Deployment files
+
+- `render.yaml` - Render Blueprint defining one free Python web service named
+  `datalens` in the `singapore` region on `main`.
+- `.python-version` - pins Python `3.14.7` for Render's Python runtime.
+- `requirements.txt` - pinned runtime dependencies, including Gunicorn.
+- `samples/sample_messy.csv` - sample upload for post-deploy verification.
+
+### Render compatibility notes
+
+- **Python 3.14.7:** Render supports any released Python version from 3.7.3
+  onward via the `PYTHON_VERSION` environment variable or `.python-version`
+  file; `render.yaml` sets `PYTHON_VERSION` to `3.14.7` explicitly. (Render's
+  current default at the time of writing is 3.14.10, so pinning avoids surprise
+  upgrades.)
+- **Pinned dependencies:** `requirements.txt` contains Flask `3.1.3`, pandas
+  `3.1.2`, NumPy `2.6.0`, and Gunicorn `27.0.1`. Flask and Gunicorn are pure
+  Python wheels. pandas `3.1.2` and NumPy `2.6.0` publish CPython 3.14
+  `manylinux_2_28_x86_64` wheels, so Render's Linux build installs prebuilt
+  binaries without compiling NumPy/pandas from source.
+- **Build command:** `pip install -r requirements.txt` (development/test
+  dependencies are not installed on Render).
+- **Start command:**
+
+  ```text
+  gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120 --graceful-timeout 30 --max-requests 200 --max-requests-jitter 50 --access-logfile -
+  ```
+
+  `app:app` is the WSGI entry point in `app.py`. Gunicorn binds to
+  `0.0.0.0:$PORT` so Render can route public traffic and health checks to the
+  container.
+- **Debug mode:** `Config.DEBUG` is explicitly `False`; Gunicorn runs Flask
+  without the debugger or reloader. Use
+  `.\.venv\Scripts\python.exe -m flask --app app run --debug` only for local
+  development.
+- **Health check:** Render probes `GET /healthz` and treats any `2xx`/`3xx`
+  response within 5 seconds as healthy. The endpoint is dependency-free and
+  returns `{"status": "ok"}` with `Cache-Control: no-store`.
+- **Auto-deploy:** `autoDeployTrigger: checksPass` deploys a new commit only
+  after the GitHub Actions checks (Python tests and Node.js frontend tests)
+  pass.
+
+### Free instance sizing, memory, and timeouts
+
+Render's Free web instance provides **0.1 CPU and 512 MB RAM**, spins down after
+15 minutes without inbound traffic (about a one-minute cold start on the next
+request), and has no persistent disk. DataLens stores uploads only in memory,
+so the ephemeral filesystem does not affect it.
+
+- **One worker:** avoids loading multiple copies of pandas/NumPy in 512 MB.
+- **Two threads:** use Gunicorn's threaded worker so `/healthz` can still
+  respond within Render's 5-second health-check budget while a CSV audit is
+  using the worker. This also prevents Render from restarting an instance just
+  because an audit is running.
+- **Worker recycling:** `--max-requests 200 --max-requests-jitter 50` recycles
+  the single worker periodically to bound long-lived memory use.
+- **Timeout:** `--timeout 120` and `--graceful-timeout 30` provide bounded
+  worker/shutdown behavior. Render's own HTTP response limit is much longer
+  (up to 100 minutes), and Gunicorn's threaded worker continues heartbeating
+  during active requests, so large-but-valid uploads are not cut off by a
+  short request timeout. Expect near-limit datasets (for example 50,000 rows ×
+  50 columns) to be slow on 0.1 CPU; audit time grows with rows × columns.
+- **Request size:** Flask/Gunicorn still enforce the existing 5 MB CSV and
+  multipart guard; Gunicorn has no separate upload-size limit configured.
+- **Local sizing check:** measured locally with Python 3.14.7 and the Flask test
+  client (not a Render benchmark): baseline RSS after loading the app is about
+  90 MB; `sample_messy.csv` peaks at about 91 MB; a 50,000-row × 5-column CSV
+  peaks at about 107 MB; and a near-limit 50,000-row × 50-column (5 MB) CSV
+  peaks at about 168 MB, leaving roughly 340 MB of headroom under Render's
+  512 MB Free limit. That near-limit audit took 72-168 seconds locally
+  depending on CPU contention and will take longer on 0.1 CPU, so the Free
+  instance is best suited to small and moderate demo datasets.
+- **CI smoke test:** GitHub Actions starts the production Gunicorn command on
+  Linux, waits for `/healthz`, uploads `samples/sample_messy.csv` to
+  `/api/audit`, and checks the returned score before a commit is considered
+  deployable. (Gunicorn is not supported on Windows, so this smoke test runs in
+  CI/Linux.)
+
+### Deploy with the Render Blueprint (free plan)
+
+1. Push this repository to GitHub with the changes on `main` and confirm the
+   latest [GitHub Actions run](https://github.com/Sushma-2507/datalens/actions)
+   is green.
+2. Sign in to [Render](https://dashboard.render.com) with the GitHub account
+   that can access `Sushma-2507/datalens`.
+3. In the Render Dashboard, choose **New → Blueprint**.
+4. Select the `Sushma-2507/datalens` repository (branch `main`). Render reads
+   `render.yaml` from the repository root.
+5. Review the Blueprint summary. It should show one web service named
+   `datalens`, runtime Python, plan **Free**, region Singapore, build command
+   `pip install -r requirements.txt`, the Gunicorn start command above, health
+   check path `/healthz`, and `PYTHON_VERSION=3.14.7`. No secret values need to
+   be entered.
+6. Click **Apply** / **Create Web Service** to start the first build and
+   deploy. If the name `datalens` or its `onrender.com` subdomain is already
+   taken, change `name` in `render.yaml` to a unique name (for example
+   `datalens-auditor`), commit and push, then create the Blueprint again.
+7. Watch the deploy logs until the build installs `requirements.txt`, Gunicorn
+   starts on Render's assigned `$PORT`, and the service reports **Live** after
+   passing the `/healthz` health check.
+8. Open the service's `https://<service-name>.onrender.com` URL. A Free
+   instance may take about a minute to wake up on the first request.
+
+### Manual deployment fallback (without Blueprint)
+
+If creating a standalone Web Service instead of using the Blueprint:
+
+- Repository: `Sushma-2507/datalens`, branch `main`
+- Language/Runtime: **Python**
+- Build Command: `pip install -r requirements.txt`
+- Start Command (exact):
+  `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120 --graceful-timeout 30 --max-requests 200 --max-requests-jitter 50 --access-logfile -`
+- Health Check Path: `/healthz`
+- Environment variable: `PYTHON_VERSION=3.14.7`
+- Instance type: **Free**
+
+### Verify the public deployment
+
+Do not treat the deployment as successful until the public URL has been tested:
+
+```powershell
+$base = "https://<service-name>.onrender.com"
+
+# 1. Health check (expect HTTP 200 and {"status":"ok"})
+curl.exe -i "$base/healthz"
+
+# 2. Frontend page (expect HTTP 200 HTML)
+curl.exe -I "$base/"
+
+# 3. Real audit through the public API using the bundled sample
+curl.exe -X POST "$base/api/audit" -F "file=@samples/sample_messy.csv"
 ```
+
+The API response for `samples/sample_messy.csv` should report overall score
+`93.17` (Good), 2 missing cells, 1 extra duplicate row, 2 inconsistent cells,
+and 1 potential outlier. Also open `$base` in a browser and upload
+`samples/sample_messy.csv` to confirm charts, findings, recommendations, and
+the HTML/JSON downloads work from the deployed instance.
+
+### Secret and repository hygiene
+
+- `.env`, `.env.*` (except `.env.example`), `.venv/`, `venv/`, `env/`,
+  private-key files (`*.pem`, `*.key`, `*.p12`, `*.pfx`), logs, caches, and
+  editor files are ignored by `.gitignore`.
+- `render.yaml` contains no credentials or secret prompts; the app needs no
+  secrets to run.
+- Only the fictional sample `samples/sample_messy.csv` is committed under
+  `samples/`. Do not commit personal or confidential datasets; use the bundled
+  sample or another synthetic CSV for testing.
+- No database or persistent storage is configured, matching DataLens's
+  in-memory-only design.

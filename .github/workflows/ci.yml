@@ -34,6 +34,30 @@ jobs:
       - name: Run test suite
         run: python -m pytest
 
+      - name: Smoke test production Gunicorn command
+        run: |
+          set -euo pipefail
+          gunicorn app:app --bind 127.0.0.1:8000 --workers 1 --threads 2 --timeout 120 --graceful-timeout 30 --max-requests 200 --max-requests-jitter 50 --access-logfile - &
+          GUNICORN_PID=$!
+          trap 'kill -TERM "$GUNICORN_PID" 2>/dev/null || true; wait "$GUNICORN_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:8000/healthz; then
+              break
+            fi
+            sleep 0.5
+          done
+          curl --fail --silent http://127.0.0.1:8000/healthz
+          curl --fail --silent http://127.0.0.1:8000/ --output /tmp/datalens-index.html
+          curl --fail --silent --request POST --form "file=@samples/sample_messy.csv" http://127.0.0.1:8000/api/audit --output /tmp/datalens-audit.json
+          python - <<'PY'
+          import json
+          with open("/tmp/datalens-audit.json", encoding="utf-8") as handle:
+              result = json.load(handle)
+          assert result["score"]["overall_score"] == 93.17, result["score"]
+          assert result["recommendation_count"] == 6, result["recommendation_count"]
+          print("Gunicorn smoke audit OK:", result["score"]["overall_score"])
+          PY
+
   frontend:
     name: Frontend tests (Node.js 24)
     runs-on: ubuntu-latest
