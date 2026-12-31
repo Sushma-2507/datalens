@@ -11,8 +11,11 @@ def create_app(config_class=Config):
     """
     from flask import Flask, render_template
 
+    from .api import register_api
+
     app = Flask(__name__)
     app.config.from_object(config_class)
+    register_api(app)
 
     @app.get("/")
     def index():
