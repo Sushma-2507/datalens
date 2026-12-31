@@ -8,8 +8,9 @@ never permanently stored.
 
 > **Status:** Milestones M0 (project foundation), M1 (ingestion and
 > profiling), M2 (core data quality checks), M3 (transparent scoring,
-> rule-based recommendations, and audit orchestration), and M4 (Flask API
-> integration) are complete. The frontend dashboard is not implemented yet.
+> rule-based recommendations, and audit orchestration), M4 (Flask API
+> integration), and M5 (responsive frontend dashboard and downloadable audit
+> reports) are complete. Production deployment is milestone M6.
 
 ## What works now
 
@@ -37,10 +38,25 @@ The Flask application exposes that pipeline through:
   complete audit result as JSON.
 - `GET /healthz` - return a minimal `{"status": "ok"}` health response.
 
+The single-page frontend calls that API to:
+
+- Accept one CSV by file picker or drag-and-drop, with client-side preflight
+  checks and clear loading, success, error, and reset states.
+- Render the overview score and band, dataset dimensions, issue counts,
+  category scores with original and effective weights, and excluded categories
+  as `N/A` rather than zero.
+- Draw local Chart.js visualizations for missing values, category scores, and
+  potential outliers, with empty/`N/A` states and explicit instance cleanup.
+- Show detailed findings (preview, inferred types, missing values, duplicate
+  groups, consistency findings, and outlier statistics/examples) and the
+  API-generated recommendations.
+- Generate a self-contained, print-friendly HTML audit report in the browser,
+  plus an optional JSON export of the API result.
+
 Every quality check is read-only: the loaded DataFrame is never sorted,
 deduplicated, edited, or converted. Uploaded files are processed in memory and
-are never permanently stored. The web page is still the M0 placeholder until
-the frontend milestone.
+are never permanently stored. Frontend code only presents API results; it does
+not recompute scores or quality checks.
 
 ## Approved MVP limits
 
@@ -561,6 +577,93 @@ messages, with duplicate-header names removed at the API boundary.
   routing problems (`404`/`405`), and server faults (`500`), while the JSON
   envelope stays consistent.
 
+## Frontend dashboard and reports (M5)
+
+The page served at `/` is a responsive single-page dashboard. All frontend
+assets are served locally: no CDN, external fonts, or third-party runtime
+requests are used. Chart.js v4.6.4 is vendored at
+`datalens/static/vendor/chart.umd.min.js` under its MIT license
+(`LICENSE.chartjs.md`).
+
+### Upload and audit flow
+
+- **Choose or drop one CSV:** users can drag a file onto the drop zone or use
+  the file picker. The supported format and approved limits (5 MB, 50,000 data
+  rows, 50 columns) are shown on the upload panel.
+- **Client preflight:** `validation.mjs` checks that exactly one `.csv` file is
+  selected, the file is not empty, and its size does not exceed the configured
+  5 MB limit. The limit is read from the page's
+  `data-max-file-size-bytes` attribute; the server remains authoritative.
+- **Clear states:** selecting a valid file shows its name and size, enables
+  **Analyze**, and hides the drop zone. Inline errors explain invalid files or
+  API failures (using the API error envelope `message` when available).
+- **No duplicate submissions:** **Analyze** is disabled and guarded against
+  re-entry while a request is in flight. Buttons and status text show loading
+  progress without inventing metrics.
+- **Reset and rerun:** **Audit another dataset** (header and dashboard) and the
+  selected-file **Remove** control reset the view, clear previous results, and
+  destroy existing chart instances so one dataset's results never appear over
+  another's. The selected file and audit result stay only in page memory.
+
+### Dashboard sections
+
+- **Overview:** overall `score-v1` score and band, dataset dimensions, missing
+  cells, duplicate rows, inconsistencies, potential outliers, and a category
+  scoring table with original weight, effective weight, contribution, lost
+  points, and excluded categories. Excluded categories display `N/A`, never `0`.
+- **Charts:** missing-value percentage by column (horizontal bars, with an
+  explanatory empty state when nothing is missing), category quality scores
+  (only scored categories; excluded categories are listed in a note as `N/A`),
+  and potential outliers by eligible numeric column (zero-rate bars remain
+  visible; an `N/A` state explains when no numeric column is eligible).
+- **Chart lifecycle:** `ChartManager` destroys each previous Chart.js instance
+  before creating a replacement and on reset/unload. If Chart.js is unavailable
+  or chart creation fails, a readable fallback message is shown instead of a
+  blank canvas.
+- **Detailed findings:** preview rows with inferred column types, missing-value
+  summary, duplicate groups, consistency findings and uncertain columns,
+  outlier statistics and example rows, and skipped columns with reasons. Capped
+  or truncated lists/tables are labelled, and outlier results are described as
+  potential anomalies, not confirmed errors.
+- **Recommendations:** severity, detected issue, potential impact, suggested
+  action, and any example rows come directly from the API's `recommendations`
+  list; when there are none, an empty-state message is shown.
+
+### Downloadable reports
+
+- **HTML audit report:** generated entirely in the browser as a single
+  self-contained HTML document with inline print-friendly styles. It includes
+  the dataset summary, overall score and band, scoring methodology, key
+  findings, recommendations, limitations, and a sensitivity notice. It contains
+  no scripts, external stylesheets, fonts, images, or network requests.
+- **JSON export:** downloads the exact API audit result as pretty-printed JSON
+  with a trailing newline.
+- **Download safety:** filenames are sanitized and timestamped. Downloaded
+  reports and exports may contain uploaded dataset values (including preview
+  and example rows); the dashboard shows a brief reminder after download and
+  the README and report footer state this explicitly. Treat generated files as
+  sensitive.
+- **Rendering safety:** dynamic content is built with `textContent` and DOM
+  APIs in the dashboard, and every user-controlled value is HTML-escaped in the
+  exported report. No `innerHTML` is used for dataset content. Dataset contents
+  are never written to `localStorage`, `sessionStorage`, cookies, or a backend
+  store.
+
+### Frontend source layout
+
+| File | Responsibility |
+|---|---|
+| `datalens/static/js/app.mjs` | Controller and state machine: upload, busy guard, API calls, render/reset, downloads |
+| `datalens/static/js/api.mjs` | `POST /api/audit` client, error parsing, response-shape guard |
+| `datalens/static/js/validation.mjs` | Client-side file preflight mirroring the approved limits |
+| `datalens/static/js/format.mjs` | Display-only formatting, `N/A` labels, and class/label maps |
+| `datalens/static/js/render.mjs` | Safe DOM rendering of overview, charts metadata, findings, and recommendations |
+| `datalens/static/js/charts.mjs` | Pure chart models and `ChartManager` lifecycle |
+| `datalens/static/js/report.mjs` | Escaped self-contained HTML report, JSON export, filenames |
+| `datalens/templates/index.html` | Jinja page shell with upload controls and dashboard structure |
+| `datalens/static/css/styles.css` | Responsive design system, upload/dashboard states, and layout |
+| `datalens/static/vendor/` | Vendored Chart.js v4.6.4 UMD build and MIT license |
+
 ## Run locally
 
 From the project root in PowerShell:
@@ -571,17 +674,34 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m flask --app app run --debug
 ```
 
-Open <http://127.0.0.1:5000>.
+Open <http://127.0.0.1:5000>. The upload panel and dashboard work without any
+Node.js install; Node.js 24 is only needed to run the frontend regression tests.
 
 On macOS or Linux, use `.venv/bin/python` instead.
 
+Manual checks that are still worth repeating in a real desktop browser: drag a
+file directly from the OS file manager, analyze clean/messy/invalid/text-only
+CSVs, confirm charts and `N/A` states, reset and audit a second file, download
+and open/print the HTML report and JSON export, and inspect a narrow mobile
+viewport. Automated checks cover these flows in headless Chromium, but real
+file-manager drag-and-drop, PDF/print preview, and assistive-technology review
+require a human pass.
+
 ## Run the tests
+
+Python tests:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-The suite covers valid and quoted CSV input, raw identifier preservation,
+Frontend unit/regression tests (Node.js 24, no npm install required):
+
+```powershell
+node --test "tests/frontend/*.test.mjs"
+```
+
+The Python suite covers valid and quoted CSV input, raw identifier preservation,
 encodings, malformed records, empty datasets, duplicate/empty headers, size/row/
 column limits, missing tokens and their limitations, conservative type
 inference, exact duplicate groups and counts, zero-padded identifiers and mixed
@@ -597,10 +717,20 @@ and multiple files, invalid CSV inputs, file/row/column and request limits,
 `404`/`405` responses, the health endpoint, strict JSON output, consistent
 error envelopes, `Cache-Control: no-store`, delegation to `load_csv` and
 `audit_dataset` with configured limits, and safe `500` handling without leaked
-data, paths, tracebacks, or exception logs.
+data, paths, tracebacks, or exception logs. Page/static tests verify the
+dashboard shell, local-only assets, vendored Chart.js and license, module
+imports, forbidden unsafe DOM sinks, no inline scripts/handlers, no browser
+storage APIs, and fixture shape/score consistency.
 
-GitHub Actions runs the same suite on every push and pull request using Python
-3.14.7 and the pinned dependencies.
+The Node.js suite covers display formatting and `N/A` handling, client-side
+file validation, API error/shape handling, pure chart models and chart
+destruction/replacement, escaped self-contained report generation, download
+filenames, and JSON export fidelity. Fixtures in `tests/frontend/fixtures/` are
+recorded from real Flask API responses for clean, messy, text-only, and
+outlier datasets.
+
+GitHub Actions runs both the Python suite (Python 3.14.7, pinned dependencies)
+and the Node.js frontend tests (Node.js 24) on every push and pull request.
 
 ## Project layout
 
@@ -622,10 +752,13 @@ datalens/
     profiler.py                # Summary, preview, conservative type inference
     recommendations.py         # Rule-based recommendations from findings
     scoring.py                 # Transparent score-v1 calculation
-  templates/index.html         # M0 placeholder page
-  static/css/styles.css
-tests/                         # Pytest suite, including Flask API tests
-.github/workflows/ci.yml       # Push / pull-request test workflow
+  templates/index.html         # Upload panel and dashboard shell
+  static/css/styles.css        # Responsive frontend styles
+  static/js/                   # ES modules: controller, API, validation, rendering, charts, reports
+  static/vendor/               # Vendored Chart.js v4.6.4 and its MIT license
+tests/                         # Pytest suite, including Flask API and frontend contract tests
+  frontend/                    # Node.js tests and real API response fixtures
+.github/workflows/ci.yml       # Push / pull-request test workflow (Python + Node.js)
 pytest.ini
 requirements.txt               # Runtime dependencies
 requirements-dev.txt           # Runtime and test dependencies
