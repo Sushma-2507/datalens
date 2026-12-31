@@ -4,8 +4,11 @@
 class Config:
     """Default settings shared by local development and deployment."""
 
-    # Approved MVP limits. Enforcement is added with the upload workflow.
-    MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB
+    # Approved MVP limits.
+    MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB for the CSV file itself
+    # Flask limits the whole multipart request, so allow a little room for
+    # form boundaries and headers while the loader enforces the file limit.
+    MAX_CONTENT_LENGTH = MAX_FILE_SIZE_BYTES + 64 * 1024
     MAX_ROWS = 50_000
     MAX_COLUMNS = 50
     SCORE_VERSION = "score-v1"
