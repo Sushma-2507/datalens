@@ -35,30 +35,70 @@ _DECIMAL_PATTERN = re.compile(
 
 # Shapes are checked before parsing so loose strptime behaviour (for example
 # accepting a one-digit month for %m) does not widen the supported formats.
-_DATE_SHAPES: tuple[tuple[re.Pattern[str], tuple[str, ...]], ...] = (
-    (re.compile(r"^\d{4}-\d{2}-\d{2}$"), ("%Y-%m-%d",)),
-    (re.compile(r"^\d{4}/\d{2}/\d{2}$"), ("%Y/%m/%d",)),
-    (re.compile(r"^\d{1,2}/\d{1,2}/\d{4}$"), ("%d/%m/%Y", "%m/%d/%Y")),
-    (re.compile(r"^\d{1,2}-\d{1,2}-\d{4}$"), ("%d-%m-%Y", "%m-%d-%Y")),
-    (re.compile(r"^\d{1,2}\.\d{1,2}\.\d{4}$"), ("%d.%m.%Y", "%m.%d.%Y")),
+# Each shape maps to (strptime format, format family). Day-first/month-first
+# shapes have two candidates; both matching means the date is ambiguous.
+_DATE_SPECS: tuple[
+    tuple[re.Pattern[str], tuple[tuple[str, str], ...]],
+    ...,
+] = (
+    (
+        re.compile(r"^\d{4}-\d{2}-\d{2}$"),
+        (("%Y-%m-%d", "iso_dash"),),
+    ),
+    (
+        re.compile(r"^\d{4}/\d{2}/\d{2}$"),
+        (("%Y/%m/%d", "iso_slash"),),
+    ),
+    (
+        re.compile(r"^\d{1,2}/\d{1,2}/\d{4}$"),
+        (("%d/%m/%Y", "slash_dmy"), ("%m/%d/%Y", "slash_mdy")),
+    ),
+    (
+        re.compile(r"^\d{1,2}-\d{1,2}-\d{4}$"),
+        (("%d-%m-%Y", "dash_dmy"), ("%m-%d-%Y", "dash_mdy")),
+    ),
+    (
+        re.compile(r"^\d{1,2}\.\d{1,2}\.\d{4}$"),
+        (("%d.%m.%Y", "dot_dmy"), ("%m.%d.%Y", "dot_mdy")),
+    ),
 )
 
 
-def _is_date(value: str) -> bool:
-    """Return True if the trimmed value is a supported complete date."""
-    for shape, formats in _DATE_SHAPES:
-        if not shape.fullmatch(value):
+@dataclass(frozen=True)
+class DateFormatInfo:
+    """Recognized date format family and whether day/month order is ambiguous."""
+
+    family: str
+    ambiguous: bool
+
+
+def classify_date_format(value: str) -> DateFormatInfo | None:
+    """Return the date format family, or None if the value is not a date.
+
+    A value such as ``01/02/2024`` parses as both day-first and month-first.
+    It is reported with an ``*_ambiguous`` family instead of guessing an order.
+    """
+    text = str(value).strip()
+    for shape, candidates in _DATE_SPECS:
+        if not shape.fullmatch(text):
             continue
-        for date_format in formats:
+        matched_families: list[str] = []
+        for date_format, family in candidates:
             try:
-                datetime.strptime(value, date_format)
+                datetime.strptime(text, date_format)
             except ValueError:
                 continue
-            return True
-    return False
+            matched_families.append(family)
+        if not matched_families:
+            continue
+        if len(matched_families) == 1:
+            return DateFormatInfo(family=matched_families[0], ambiguous=False)
+        separator = matched_families[0].split("_", 1)[0]
+        return DateFormatInfo(family=f"{separator}_ambiguous", ambiguous=True)
+    return None
 
 
-def _classify_value(value: str) -> str:
+def classify_value(value: str) -> str:
     """Classify one non-missing raw value into a conservative type."""
     text = str(value).strip()
     lowered = text.casefold()
@@ -76,7 +116,7 @@ def _classify_value(value: str) -> str:
     if _DECIMAL_PATTERN.fullmatch(text):
         return "decimal"
 
-    if _is_date(text):
+    if classify_date_format(text) is not None:
         return "date"
 
     return "text"
@@ -105,7 +145,7 @@ def _infer_from_clean_values(
     *,
     dominance_threshold: float,
 ) -> TypeInference:
-    counts = Counter(_classify_value(value) for value in values)
+    counts = Counter(classify_value(value) for value in values)
     observed = sum(counts.values())
     type_counts = {label: int(counts.get(label, 0)) for label in TYPE_ORDER}
 
