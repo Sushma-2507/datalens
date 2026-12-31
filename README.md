@@ -7,9 +7,9 @@ and explains how to address them. Uploaded data is processed in memory and is
 never permanently stored.
 
 > **Status:** Milestones M0 (project foundation), M1 (ingestion and
-> profiling), M2 (core data quality checks), and M3 (transparent scoring,
-> rule-based recommendations, and audit orchestration) are complete. Flask API
-> routes and the dashboard are not implemented yet.
+> profiling), M2 (core data quality checks), M3 (transparent scoring,
+> rule-based recommendations, and audit orchestration), and M4 (Flask API
+> integration) are complete. The frontend dashboard is not implemented yet.
 
 ## What works now
 
@@ -31,8 +31,16 @@ The Flask-independent `datalens.core` package can:
 - Run one end-to-end core audit that returns structured, strictly
   JSON-serializable results with capped examples.
 
+The Flask application exposes that pipeline through:
+
+- `POST /api/audit` - upload one CSV as `multipart/form-data` and receive the
+  complete audit result as JSON.
+- `GET /healthz` - return a minimal `{"status": "ok"}` health response.
+
 Every quality check is read-only: the loaded DataFrame is never sorted,
-deduplicated, edited, or converted. The web page is still the M0 placeholder.
+deduplicated, edited, or converted. Uploaded files are processed in memory and
+are never permanently stored. The web page is still the M0 placeholder until
+the frontend milestone.
 
 ## Approved MVP limits
 
@@ -76,8 +84,8 @@ overhead. The loader itself enforces the exact 5 MB file limit.
 ### Validation error codes
 
 Validation failures raise `DatasetValidationError`, which exposes `code`,
-`message`, and optional `details`. These fields are ready to become a JSON error
-response in the API milestone.
+`message`, and optional `details`. The API returns these fields inside its
+consistent JSON error envelope (see [HTTP API (M4)](#http-api-m4)).
 
 | Code | Meaning |
 |---|---|
@@ -418,6 +426,141 @@ pipeline once and returns an `AuditResult`:
 - Flask API routes, persistence, and frontend presentation are intentionally
   not part of M3.
 
+## HTTP API (M4)
+
+The Flask routes are intentionally thin. `datalens/api.py` handles only HTTP
+concerns: checking the upload field, passing configured limits to the existing
+CSV loader, calling the existing `audit_dataset` orchestration, and formatting
+JSON success or error responses. No analysis logic is duplicated in routes.
+
+### `POST /api/audit`
+
+Upload exactly **one** CSV file as `multipart/form-data` using the field name
+`file`:
+
+```powershell
+curl.exe -X POST http://127.0.0.1:5000/api/audit -F "file=@sample.csv"
+```
+
+- Only `.csv` filenames are accepted (case-insensitive).
+- The approved limits apply: 5 MB file, 50,000 data rows, and 50 columns. The
+  configured limits are passed to the loader for each request.
+- Extra file parts in other form fields are rejected as multiple files.
+- The original upload stays in memory and is never permanently stored.
+- A successful response is `200 OK`, `Content-Type: application/json`, and
+  includes the complete result from `audit_dataset`:
+
+```json
+{
+  "dataset": {
+    "filename": "clean.csv",
+    "encoding": "utf-8",
+    "row_count": 10,
+    "column_count": 2,
+    "column_names": ["id", "amount"]
+  },
+  "profile": {
+    "columns": [],
+    "preview": {"columns": [], "rows": [], "rows_shown": 10, "truncated": false}
+  },
+  "missing": {},
+  "duplicates": {},
+  "consistency": {},
+  "outliers": {},
+  "score": {
+    "score_version": "score-v1",
+    "overall_score": 100.0,
+    "band": "Good",
+    "categories": [],
+    "excluded_categories": []
+  },
+  "recommendations": [],
+  "recommendation_count": 0
+}
+```
+
+The example above is abbreviated for readability: empty objects and arrays
+stand in for the full nested details. The real response contains the full
+objects documented in the M1-M3 sections: `profile` (column types and limited
+preview), `missing`, `duplicates`, `consistency`, `outliers`, `score` (weights,
+contributions, lost points, counts, denominators, exclusions), and
+`recommendations`.
+
+### `GET /healthz`
+
+Returns a small health response with no environment, version, host, or file
+system information:
+
+```powershell
+curl.exe http://127.0.0.1:5000/healthz
+```
+
+```json
+{"status": "ok"}
+```
+
+### Caching and JSON strictness
+
+- Responses from `/api/...` and `/healthz` include `Cache-Control: no-store`.
+  This applies to audit errors as well as successful audits.
+- The API's JSON provider uses `allow_nan=False`, so `NaN` and `Infinity` can
+  never be emitted as invalid JSON numbers.
+
+### Error responses
+
+Every API error uses the same envelope. `code` is stable and machine-readable;
+`message` is safe to show to a user; `details` is always an object with
+optional structured context:
+
+```json
+{
+  "error": {
+    "code": "invalid_extension",
+    "message": "Only .csv files are supported. Choose a file whose name ends in .csv.",
+    "details": {"filename": "data.txt"}
+  }
+}
+```
+
+| HTTP status | Error code | When it occurs |
+|---:|---|---|
+| 400 | `missing_file` | No file part was sent, the file is in the wrong field, no filename was selected, or the multipart body could not be parsed into a file |
+| 400 | `multiple_files` | More than one file was sent in `file`, or an additional file was sent in another field |
+| 400 | `invalid_filename` | The uploaded filename is unusable after path stripping |
+| 400 | `invalid_extension` | The filename does not end in `.csv` or is only `.csv` |
+| 400 | `empty_file` | The file bytes or decoded text are empty |
+| 400 | `unsupported_encoding` | Bytes are neither valid UTF-8 nor strict Windows-1252, or contain NUL bytes |
+| 400 | `empty_header` | The header row is blank or a column header is empty |
+| 400 | `duplicate_header` | Two column headers collide after trimming whitespace; details give positions, not header text |
+| 400 | `too_many_columns` | The header exceeds the configured column limit |
+| 400 | `too_many_rows` | The data exceeds the configured row limit |
+| 400 | `malformed_csv` | Bad quoting or a record with the wrong number of fields |
+| 400 | `no_data_rows` | A header exists but there are no data rows |
+| 400 | `bad_request` | Another malformed HTTP request error |
+| 404 | `not_found` | The requested endpoint does not exist |
+| 405 | `method_not_allowed` | The endpoint does not support that HTTP method; an `Allow` header is included |
+| 413 | `file_too_large` | The file exceeds 5 MB, or the whole multipart request exceeds Flask's content limit |
+| 500 | `internal_error` | Any unexpected server error |
+
+Error responses deliberately exclude stack traces, uploaded cell or header
+values, and internal file paths. Unexpected exceptions are returned only as the
+generic `internal_error` response and are not logged with exception details by
+the API handler. Validation errors reuse the core loader's user-safe codes and
+messages, with duplicate-header names removed at the API boundary.
+
+### API design notes
+
+- Reusing `load_csv` keeps all CSV parsing, encoding, header, and limit checks
+  identical between direct core use and HTTP uploads.
+- Reusing `audit_dataset` means the API response is the same structured audit
+  result used by tests and future frontend code.
+- The `MAX_CONTENT_LENGTH` request limit is slightly larger than the file limit
+  to allow multipart boundaries and headers. The loader enforces the exact file
+  limit; whichever limit is crossed first produces HTTP `413`.
+- HTTP status codes separate request problems (`400`), size problems (`413`),
+  routing problems (`404`/`405`), and server faults (`500`), while the JSON
+  envelope stays consistent.
+
 ## Run locally
 
 From the project root in PowerShell:
@@ -449,6 +592,12 @@ excluded categories, unrounded intermediate calculations, clean/messy/all-
 missing/constant/text-only audits, recommendation relevance/severity/example
 caps and excluded-check explanations, single-pass orchestration, no-mutation
 checks, strict JSON serialization, and Flask independence of `datalens.core`.
+API tests use Flask's test client to cover successful complete audits, missing
+and multiple files, invalid CSV inputs, file/row/column and request limits,
+`404`/`405` responses, the health endpoint, strict JSON output, consistent
+error envelopes, `Cache-Control: no-store`, delegation to `load_csv` and
+`audit_dataset` with configured limits, and safe `500` handling without leaked
+data, paths, tracebacks, or exception logs.
 
 GitHub Actions runs the same suite on every push and pull request using Python
 3.14.7 and the pinned dependencies.
@@ -460,6 +609,7 @@ app.py                         # Entry point for Flask and Gunicorn
 config.py                      # Approved limits and shared settings
 datalens/
   __init__.py                  # Flask application factory
+  api.py                       # HTTP routes, error envelope, strict JSON setup
   core/                        # Flask-independent analysis logic
     audit.py                   # End-to-end audit orchestration
     consistency.py             # Type and date-format consistency analysis
@@ -474,7 +624,7 @@ datalens/
     scoring.py                 # Transparent score-v1 calculation
   templates/index.html         # M0 placeholder page
   static/css/styles.css
-tests/                         # Pytest suite
+tests/                         # Pytest suite, including Flask API tests
 .github/workflows/ci.yml       # Push / pull-request test workflow
 pytest.ini
 requirements.txt               # Runtime dependencies
