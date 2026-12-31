@@ -4,6 +4,10 @@
 class Config:
     """Default settings shared by local development and deployment."""
 
+    # Production runs through Gunicorn with debug explicitly disabled. Local
+    # debugging can opt in with `flask --app app run --debug`.
+    DEBUG = False
+
     # Approved MVP limits.
     MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB for the CSV file itself
     # Flask limits the whole multipart request, so allow a little room for

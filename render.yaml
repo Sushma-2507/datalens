@@ -1,0 +1,19 @@
+# Render Blueprint for DataLens.
+# Deploy from the Render Dashboard with New > Blueprint, using this repository.
+services:
+  - type: web
+    name: datalens
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    # One worker keeps memory low on the 512 MB Free instance. Two threads keep
+    # /healthz responsive while a CSV audit is running, and Gunicorn recycles the
+    # worker periodically to bound long-lived memory use.
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120 --graceful-timeout 30 --max-requests 200 --max-requests-jitter 50 --access-logfile -
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.7"

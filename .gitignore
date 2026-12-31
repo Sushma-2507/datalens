@@ -15,10 +15,14 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-# Local environment files and Flask instance data
+# Local environment files, private keys, and Flask instance data
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
 instance/
 
 # Logs
